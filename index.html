@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>صندوق أسرة البدوي</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f3f0;--bg-card:#fff;--bg-raised:#eae7e3;--text:#1a1a1a;--text-sec:#5c5650;
+  --accent:#0d7377;--accent-l:#e0f2f2;--danger:#c0392b;--danger-l:#fce4e4;
+  --success:#1e8449;--success-l:#d5f5e3;--warning:#d4a017;--warning-l:#fef9e7;
+  --border:#d6d0ca;--shadow:0 1px 3px rgba(0,0,0,.08);--r:10px;
+  --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.6;font-size:15px}
+
+.login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:linear-gradient(135deg,#0d7377 0%,#14919b 50%,#0d7377 100%)}
+.login-box{background:var(--bg-card);border-radius:16px;padding:40px;width:100%;max-width:400px;box-shadow:0 20px 60px rgba(0,0,0,.2);text-align:center}
+.login-box h1{font-size:24px;font-weight:700;color:var(--accent);margin-bottom:4px}
+.login-box .sub{font-size:14px;color:var(--text-sec);margin-bottom:28px}
+.login-box .fg{margin-bottom:16px;text-align:right}
+.login-box label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;color:var(--text-sec)}
+.login-box input{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:14px;background:var(--bg);color:var(--text)}
+.login-box input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.btn-login{width:100%;padding:12px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-family:var(--font);font-size:15px;font-weight:700;cursor:pointer;margin-top:8px}
+.btn-login:hover{opacity:.9}
+.err-msg{color:var(--danger);font-size:13px;margin-top:8px;display:none}
+
+.app{display:flex;height:100vh;overflow:hidden}
+.app[hidden]{display:none}
+.sidebar{width:250px;min-width:250px;background:var(--bg-card);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.sb-head{padding:20px;border-bottom:1px solid var(--border)}
+.sb-head h2{font-size:18px;font-weight:700;color:var(--accent)}
+.sb-head .ui{font-size:12px;color:var(--text-sec);margin-top:6px}
+.sb-head .rb{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;background:var(--accent-l);color:var(--accent);margin-top:4px}
+.ns{padding:12px 16px 4px;font-size:11px;font-weight:700;color:var(--text-sec);text-transform:uppercase;letter-spacing:.5px}
+.ni{padding:10px 20px;cursor:pointer;font-weight:500;font-size:14px;color:var(--text-sec);display:flex;align-items:center;gap:10px;border:none;background:none;width:100%;text-align:right;font-family:var(--font);transition:background .15s,color .15s}
+.ni:hover{background:var(--bg-raised);color:var(--text)}
+.ni.active{background:var(--accent-l);color:var(--accent);font-weight:600}
+.ni svg{width:18px;height:18px;fill:currentColor;flex-shrink:0}
+.sb-foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--border)}
+.btn-out{width:100%;padding:8px;border:1px solid var(--danger);border-radius:8px;background:transparent;color:var(--danger);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer}
+.btn-out:hover{background:var(--danger-l)}
+.main{flex:1;overflow-y:auto;padding:24px;min-width:0}
+.mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.mh h1{font-size:22px;font-weight:700}
+
+@media(max-width:768px){
+  .sidebar{position:fixed;top:0;right:0;bottom:0;z-index:100;transform:translateX(100%);transition:transform .2s}
+  .sidebar.open{transform:translateX(0)}
+  .mob{display:flex!important;align-items:center;gap:10px;padding:12px 16px;background:var(--bg-card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
+  .mob button{background:none;border:none;cursor:pointer;color:var(--text);padding:4px}
+  .mob svg{width:24px;height:24px;fill:currentColor}
+  .mob h2{font-size:16px;font-weight:600;color:var(--accent)}
+  .main{padding:16px}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99;display:none}
+  .ov.show{display:block}
+}
+@media(min-width:769px){.mob,.ov{display:none!important}}
+
+.card{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--shadow);padding:20px}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.sc{background:var(--bg-card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:4px}
+.sl{font-size:12px;color:var(--text-sec);font-weight:500}
+.sv{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.sv.a{color:var(--accent)}.sv.d{color:var(--danger)}.sv.s{color:var(--success)}
+.btn{padding:8px 16px;border-radius:8px;border:none;font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{opacity:.85}
+.bp{background:var(--accent);color:#fff}
+.bd{background:var(--danger);color:#fff}
+.bg{background:var(--bg-raised);color:var(--text)}
+.bs{background:var(--success);color:#fff}
+.bw{background:var(--warning);color:#fff}
+.bsm{padding:4px 10px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:right;padding:8px 10px;font-weight:600;font-size:12px;color:var(--text-sec);border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:none}
+.tw{overflow-x:auto}
+.badge{display:inline-block;padding:2px 10px;border-radius:16px;font-size:11px;font-weight:600}
+.b-s{background:var(--success-l);color:var(--success)}
+.b-d{background:var(--danger-l);color:var(--danger)}
+.b-w{background:var(--warning-l);color:var(--warning)}
+.b-a{background:var(--accent-l);color:var(--accent)}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
+.mo[hidden]{display:none}
+.modal{background:var(--bg-card);border-radius:var(--r);padding:24px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto}
+.modal h2{font-size:17px;font-weight:700;margin-bottom:16px}
+.fg{margin-bottom:12px}
+.fg label{display:block;font-size:12px;font-weight:600;margin-bottom:3px;color:var(--text-sec)}
+.fg input,.fg select,.fg textarea{width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg);color:var(--text)}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.fa{display:flex;gap:8px;margin-top:16px}
+.empty{text-align:center;padding:40px 20px;color:var(--text-sec);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:16px;font-size:12px;font-weight:500;background:var(--bg-raised);color:var(--text-sec)}
+.alert{padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:16px}
+.al-d{background:var(--danger-l);color:var(--danger)}
+.al-s{background:var(--success-l);color:var(--success)}
+.al-w{background:var(--warning-l);color:var(--warning)}
+.pbar{background:var(--bg-raised);border-radius:8px;height:8px;overflow:hidden}
+.pbar>div{height:100%;border-radius:8px;transition:width .3s}
+.denied{text-align:center;padding:60px 20px}
+.denied h2{font-size:18px;color:var(--danger);margin-bottom:8px}
+.denied p{color:var(--text-sec);font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="LS">
+  <div class="login-box">
+    <h1>صندوق أهل البدوي</h1>
+    <div class="sub">أسرة البدوي — نظام إدارة الصندوق العائلي</div>
+    <form onsubmit="login(event)">
+      <div class="fg"><label>اسم المستخدم</label><input id="lu" placeholder="أدخل اسمك" required></div>
+      <div class="fg"><label>كلمة المرور</label><input id="lp" type="password" placeholder="كلمة المرور" required></div>
+      <button type="submit" class="btn-login">تسجيل الدخول</button>
+      <div class="err-msg" id="le">اسم المستخدم أو كلمة المرور غير صحيحة</div>
+    </form>
+  </div>
+</div>
+
+<div class="mob" style="display:none">
+  <button onclick="tSb()" aria-label="القائمة"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+  <h2>أهل البدوي</h2>
+</div>
+<div class="ov" id="ov" onclick="tSb()"></div>
+
+<div class="app" id="app" hidden>
+  <aside class="sidebar" id="sb">
+    <div class="sb-head">
+      <h2>أهل البدوي</h2>
+      <div class="ui" id="ui"></div>
+      <div class="rb" id="rbdg"></div>
+    </div>
+    <div class="ns">الرئيسية</div>
+    <button class="ni active" data-p="dash" onclick="go('dash')"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>لوحة التحكم</button>
+    <div class="ns">إدارة</div>
+    <button class="ni" data-p="mem" onclick="go('mem')"><svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>الأعضاء</button>
+    <button class="ni" data-p="con" onclick="go('con')"><svg viewBox="0 0 24 24"><path d="M19 14V6c0-1.1-.9-2-2-2H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zm-9-1c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm13-6v11c0 1.1-.9 2-2 2H4v-2h17V7h2z"/></svg>المساهمات</button>
+    <button class="ni" data-p="exp" onclick="go('exp')"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>المصروفات</button>
+    <div class="ns">لجان</div>
+    <button class="ni" data-p="com" onclick="go('com')"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>اللجان</button>
+    <button class="ni" data-p="emg" onclick="go('emg')"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>الحالات المستعجلة</button>
+    <div class="ns">فعاليات</div>
+    <button class="ni" data-p="mtg" onclick="go('mtg')"><svg viewBox="0 0 24 24"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM9 10H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/></svg>الاجتماع السنوي</button>
+    <div class="ns">تقارير</div>
+    <button class="ni" data-p="rpt" onclick="go('rpt')"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>التقارير</button>
+    <div id="adnav"></div>
+    <div class="sb-foot"><button class="btn-out" onclick="logout()">تسجيل الخروج</button></div>
+  </aside>
+  <main class="main" id="mc"></main>
+</div>
+
+<div class="mo" id="mdl" hidden><div class="modal" id="mdb"></div></div>
+
+<script>
+"use strict";
+const A=1000,C="أوقية",MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const RN={admin:"مسؤول النظام",execution:"لجنة التنفيذ",conditions:"لجنة معرفة الأحوال",external:"اللجنة الخارجية",member:"عضو"};
+
+function ld(k,f){try{const d=localStorage.getItem("sb_"+k);return d?JSON.parse(d):f}catch{return f}}
+function sv(k,v){try{localStorage.setItem("sb_"+k,JSON.stringify(v))}catch{}}
+function gid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function fm(n){return Number(n).toLocaleString("ar-SA")}
+function nw(){const d=new Date();return{y:d.getFullYear(),m:d.getMonth()+1}}
+function td(){return new Date().toISOString().slice(0,10)}
+
+function defs(){
+  const u=[{id:"u1",name:"محمدن محمد البدوي",username:"محمدن",password:"1234",role:"admin",phone:"",joinDate:"2026-01-01"}];
+  const co=[];
+  for(let m=1;m<=7;m++) co.push({id:gid(),memberId:"u1",year:2026,month:m,amount:A,date:`2026-${String(m).padStart(2,"0")}-01`,by:"system"});
+  const cm=[
+    {id:"c1",name:"لجنة معرفة الأحوال",role:"conditions",desc:"متابعة أحوال الأسر ومعرفة الحالات الطارئة وإبلاغ لجنة التنفيذ",members:[]},
+    {id:"c2",name:"لجنة التنفيذ",role:"execution",desc:"إدارة الصرف واتخاذ القرارات المالية وتنفيذ أوامر الصندوق",members:[]},
+    {id:"c3",name:"اللجنة الخارجية",role:"external",desc:"إدارة العلاقات الخارجية مع باقي الأهل والعائلات",members:[]}
+  ];
+  return{u,co,cm};
+}
+
+let U=ld("users",null),CO=ld("contribs",null),CM=ld("committees",null),EX=ld("expenses",[]),EM=ld("emergencies",[]),MT=ld("meetings",[]);
+if(!U||!Array.isArray(U)){const d=defs();U=d.u;CO=d.co;CM=d.cm;pa();}
+if(!Array.isArray(CO))CO=[];
+if(!Array.isArray(CM))CM=[];
+if(!Array.isArray(EX))EX=[];
+if(!Array.isArray(EM))EM=[];
+if(!Array.isArray(MT))MT=[];
+function pa(){sv("users",U);sv("contribs",CO);sv("committees",CM);sv("expenses",EX);sv("emergencies",EM);sv("meetings",MT)}
+
+let cu=null;
+
+function login(e){
+  e.preventDefault();
+  const un=Q("#lu").value.trim(),pw=Q("#lp").value;
+  const u=U.find(x=>x.username===un&&x.password===pw);
+  if(!u){Q("#le").style.display="block";return}
+  cu=u;sv("session",u.id);enterApp();
+}
+function logout(){cu=null;localStorage.removeItem("sb_session");Q("#app").hidden=true;Q("#LS").style.display="flex";Q("#lu").value="";Q("#lp").value="";Q("#le").style.display="none"}
+
+function enterApp(){
+  Q("#LS").style.display="none";Q("#app").hidden=false;
+  Q("#ui").textContent=cu.name;Q("#rbdg").textContent=RN[cu.role]||"عضو";
+  Q("#adnav").innerHTML=cu.role==="admin"?`<div class="ns">إدارة النظام</div><button class="ni" data-p="usr" onclick="go('usr')"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>إدارة المستخدمين</button>`:"";
+  go("dash");
+}
+
+(function(){const sid=ld("session",null);if(sid){const u=U.find(x=>x.id===sid);if(u){cu=u;enterApp()}}})();
+
+function can(a){
+  if(!cu)return false;if(cu.role==="admin")return true;
+  const p={view_dash:1,manage_mem:["admin","execution"],add_con:["admin","execution"],view_con:1,add_exp:["admin","execution"],view_exp:1,manage_com:["admin"],manage_emg:["admin","execution","conditions"],view_emg:1,manage_mtg:["admin","execution"],view_rpt:["admin","execution","conditions"],manage_usr:["admin"]};
+  const v=p[a];if(v===1)return true;return(v||[]).includes(cu.role);
+}
+function denied(){return'<div class="denied"><h2>غير مصرح</h2><p>ليس لديك صلاحية الوصول لهذه الصفحة</p></div>'}
+
+function Q(s){return document.querySelector(s)}
+let cp="dash";
+function go(p){
+  cp=p;document.querySelectorAll(".ni").forEach(el=>el.classList.toggle("active",el.dataset.p===p));
+  const pg={dash:pgD,mem:pgM,con:pgC,exp:pgE,com:pgCm,emg:pgEm,mtg:pgMt,rpt:pgR,usr:pgU};
+  try{
+    Q("#mc").innerHTML=(pg[p]||pgD)();
+  }catch(e){
+    Q("#mc").innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger);margin-bottom:12px">خطأ في تحميل الصفحة</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="localStorage.clear();location.reload()">إعادة تعيين البيانات</button></div>';
+    console.error("Page render error:",e);
+  }
+  if(p==="con")setTimeout(fCon,30);
+  if(innerWidth<769)tSb(false);
+}
+function tSb(f){const sb=Q("#sb"),ov=Q("#ov");const o=typeof f==="boolean"?f:!sb.classList.contains("open");sb.classList.toggle("open",o);ov.classList.toggle("show",o)}
+function oM(h){Q("#mdb").innerHTML=h;Q("#mdl").hidden=false}
+function cM(){Q("#mdl").hidden=true}
+Q("#mdl").addEventListener("click",function(e){if(e.target===this)cM()});
+
+function gc(uid,y,m){return CO.find(c=>c.memberId===uid&&c.year===y&&c.month===m)}
+function tCo(){return CO.reduce((s,c)=>s+c.amount,0)}
+function tEx(){return EX.reduce((s,e)=>s+e.amount,0)}
+function bal(){return tCo()-tEx()}
+function getArr(uid){
+  const u=U.find(x=>x.id===uid);if(!u)return[];
+  const jd=new Date(u.joinDate||"2026-01-01"),n=new Date(),arr=[];
+  let y=jd.getFullYear(),m=jd.getMonth()+1;
+  while(y<n.getFullYear()||(y===n.getFullYear()&&m<=n.getMonth()+1)){
+    if(!gc(uid,y,m))arr.push({year:y,month:m});
+    m++;if(m>12){m=1;y++}
+  }
+  return arr;
+}
+function arrNow(){const{y,m}=nw();let c=0;for(const u of U)if(!gc(u.id,y,m))c++;return c}
+
+/* DASHBOARD */
+function pgD(){
+  const{y,m}=nw(),b=bal(),tc=tCo(),te=tEx(),an=arrNow();
+  const mc=CO.filter(c=>c.year===y&&c.month===m);
+  const ae=EM.filter(e=>e.status==="active");
+  const rc=[...CO].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
+  const re=[...EX].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
+  return`<div class="mh"><h1>لوحة التحكم</h1><span class="chip">${MN[m-1]} ${y}</span></div>
+  ${ae.length?`<div class="alert al-d"><strong>تنبيه:</strong> يوجد ${ae.length} حالة مستعجلة نشطة</div>`:""}
+  <div class="sg">
+    <div class="sc"><span class="sl">رصيد الصندوق</span><span class="sv a">${fm(b)} <small style="font-size:13px">${C}</small></span></div>
+    <div class="sc"><span class="sl">إجمالي الوارد</span><span class="sv s">${fm(tc)}</span></div>
+    <div class="sc"><span class="sl">إجمالي الصادر</span><span class="sv d">${fm(te)}</span></div>
+    <div class="sc"><span class="sl">الأعضاء</span><span class="sv">${U.length}</span></div>
+    <div class="sc"><span class="sl">مساهمات الشهر</span><span class="sv">${mc.length}/${U.length}</span></div>
+    <div class="sc"><span class="sl">متأخرات الشهر</span><span class="sv ${an>0?"d":"s"}">${an}</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
+    <div class="card"><h3 style="font-size:14px;font-weight:600;margin-bottom:10px">آخر المساهمات</h3>
+    ${rc.length?`<div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th></tr></thead>
+    <tbody>${rc.map(c=>{const u=U.find(x=>x.id===c.memberId);return`<tr><td>${u?u.name:"—"}</td><td>${MN[c.month-1]} ${c.year}</td><td>${fm(c.amount)}</td></tr>`}).join("")}</tbody></table></div>`:'<div class="empty">لا توجد مساهمات</div>'}</div>
+    <div class="card"><h3 style="font-size:14px;font-weight:600;margin-bottom:10px">آخر المصروفات</h3>
+    ${re.length?`<div class="tw"><table><thead><tr><th>الوصف</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
+    <tbody>${re.map(e=>`<tr><td>${e.desc}</td><td>${fm(e.amount)}</td><td>${e.date||"—"}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">لا توجد مصروفات</div>'}</div>
+  </div>`;
+}
+
+/* MEMBERS */
+function pgM(){
+  return`<div class="mh"><h1>الأعضاء <span class="chip">${U.length}</span></h1>
+  ${can("manage_mem")?'<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>':""}</div>
+  ${U.length?`<div class="card"><div class="tw"><table>
+  <thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>الانضمام</th><th>الدور</th><th>الحالة</th>${can("manage_mem")?'<th>إجراءات</th>':''}</tr></thead>
+  <tbody>${U.map((u,i)=>{const ar=getArr(u.id);return`<tr><td>${i+1}</td><td style="font-weight:600">${u.name}</td><td style="direction:ltr;text-align:right">${u.phone||"—"}</td>
+  <td>${u.joinDate||"—"}</td><td><span class="badge b-a">${RN[u.role]||"عضو"}</span></td>
+  <td>${ar.length>0?`<span class="badge b-d">متأخر (${ar.length})</span>`:'<span class="badge b-s">منتظم</span>'}</td>
+  ${can("manage_mem")?`<td><button class="btn bg bsm" onclick="oEM('${u.id}')">تعديل</button> ${u.id!==cu.id?`<button class="btn bg bsm" style="color:var(--danger)" onclick="dM('${u.id}')">حذف</button>`:""}</td>`:""}</tr>`}).join("")}</tbody></table></div></div>`:'<div class="card empty">لم يتم إضافة أعضاء</div>'}`;
+}
+
+function oAM(){
+  if(!can("manage_mem"))return;
+  oM(`<h2>إضافة عضو جديد</h2><form onsubmit="sM(event)">
+  <div class="fg"><label>الاسم الكامل *</label><input id="mn" required></div>
+  <div class="fg"><label>اسم المستخدم (للدخول) *</label><input id="mu" required></div>
+  <div class="fg"><label>كلمة المرور *</label><input id="mp" type="password" value="1234"></div>
+  <div class="fg"><label>رقم الهاتف</label><input id="mh" type="tel"></div>
+  <div class="fg"><label>تاريخ الانضمام</label><input id="mj" type="date" value="${td()}"></div>
+  <div class="fg"><label>الدور</label><select id="mr"><option value="member">عضو عادي</option><option value="conditions">لجنة معرفة الأحوال</option><option value="execution">لجنة التنفيذ</option><option value="external">اللجنة الخارجية</option><option value="admin">مسؤول النظام</option></select></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sM(e){
+  e.preventDefault();const n=Q("#mn").value.trim(),un=Q("#mu").value.trim();if(!n||!un)return;
+  if(U.find(x=>x.username===un)){alert("اسم المستخدم موجود");return}
+  U.push({id:gid(),name:n,username:un,password:Q("#mp").value||"1234",phone:Q("#mh").value.trim(),joinDate:Q("#mj").value,role:Q("#mr").value});pa();cM();go("mem");
+}
+function oEM(id){
+  if(!can("manage_mem"))return;const u=U.find(x=>x.id===id);if(!u)return;
+  oM(`<h2>تعديل بيانات العضو</h2><form onsubmit="uM(event,'${id}')">
+  <div class="fg"><label>الاسم الكامل</label><input id="mn" required value="${u.name}"></div>
+  <div class="fg"><label>اسم المستخدم</label><input id="mu" required value="${u.username}"></div>
+  <div class="fg"><label>كلمة المرور الجديدة</label><input id="mp" type="password"></div>
+  <div class="fg"><label>الهاتف</label><input id="mh" type="tel" value="${u.phone||""}"></div>
+  <div class="fg"><label>الانضمام</label><input id="mj" type="date" value="${u.joinDate||""}"></div>
+  <div class="fg"><label>الدور</label><select id="mr">${["member","conditions","execution","external","admin"].map(r=>`<option value="${r}" ${u.role===r?"selected":""}>${RN[r]}</option>`).join("")}</select></div>
+  <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function uM(e,id){
+  e.preventDefault();const u=U.find(x=>x.id===id);if(!u)return;
+  u.name=Q("#mn").value.trim();const nu=Q("#mu").value.trim();
+  if(nu!==u.username&&U.find(x=>x.username===nu&&x.id!==id)){alert("اسم المستخدم موجود");return}
+  u.username=nu;const pw=Q("#mp").value;if(pw)u.password=pw;
+  u.phone=Q("#mh").value.trim();u.joinDate=Q("#mj").value;u.role=Q("#mr").value;pa();cM();go("mem");
+}
+function dM(id){const u=U.find(x=>x.id===id);if(!u||!confirm(`حذف "${u.name}"؟`))return;U=U.filter(x=>x.id!==id);CO=CO.filter(c=>c.memberId!==id);CM.forEach(c=>{c.members=c.members.filter(x=>x!==id)});pa();go("mem")}
+
+/* CONTRIBUTIONS */
+function pgC(){
+  const{y,m}=nw();const ys=[...new Set(CO.map(c=>c.year))];if(!ys.includes(y))ys.push(y);ys.sort((a,b)=>b-a);
+  return`<div class="mh"><h1>المساهمات</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <select id="cY" onchange="fCon()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg)">${ys.map(yr=>`<option value="${yr}" ${yr===y?"selected":""}>${yr}</option>`).join("")}</select>
+    <select id="cM" onchange="fCon()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg)"><option value="0">كل الشهور</option>${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select>
+    ${can("add_con")?`<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>`:""}
+  </div></div>
+  <div class="alert al-w">المساهمة الشهرية: <strong>${fm(A)} ${C}</strong> — تُستحق يوم 1 من كل شهر</div>
+  <div id="ct"></div>`;
+}
+function fCon(){
+  const y=+Q("#cY").value,m=+Q("#cM").value;let f=CO.filter(c=>c.year===y);if(m>0)f=f.filter(c=>c.month===m);f.sort((a,b)=>b.month-a.month);
+  const t=f.reduce((s,c)=>s+c.amount,0);
+  Q("#ct").innerHTML=`<div class="sg"><div class="sc"><span class="sl">إجمالي الفترة</span><span class="sv a">${fm(t)} ${C}</span></div>
+  <div class="sc"><span class="sl">عدد المساهمات</span><span class="sv">${f.length}</span></div></div>
+  ${f.length?`<div class="card"><div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th><th>تاريخ الدفع</th>${can("add_con")?'<th></th>':''}</tr></thead>
+  <tbody>${f.map(c=>{const u=U.find(x=>x.id===c.memberId);return`<tr><td>${u?u.name:"—"}</td><td>${MN[c.month-1]} ${c.year}</td><td>${fm(c.amount)}</td><td>${c.date||"—"}</td>${can("add_con")?`<td><button class="btn bg bsm" style="color:var(--danger)" onclick="dCo('${c.id}')">حذف</button></td>`:""}</tr>`}).join("")}</tbody></table></div></div>`:'<div class="card empty">لا توجد مساهمات</div>'}`;
+}
+function oAC(){
+  if(!can("add_con")||!U.length){if(!U.length)alert("أضف أعضاء أولاً");return}
+  const{y,m}=nw();
+  oM(`<h2>تسجيل مساهمة</h2><form onsubmit="sCo(event)">
+  <div class="fg"><label>العضو *</label><select id="cm">${U.map(u=>`<option value="${u.id}">${u.name}</option>`).join("")}</select></div>
+  <div class="fg"><label>السنة</label><input id="cy" type="number" value="${y}"></div>
+  <div class="fg"><label>الشهر</label><select id="cmo">${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select></div>
+  <div class="fg"><label>المبلغ</label><input id="ca" type="number" value="${A}"></div>
+  <div class="fg"><label>تاريخ الدفع</label><input id="cd" type="date" value="${td()}"></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sCo(e){
+  e.preventDefault();const mid=Q("#cm").value,y=+Q("#cy").value,m=+Q("#cmo").value,a=+Q("#ca").value;if(!mid||!a)return;
+  if(gc(mid,y,m)&&!confirm("مساهمة مسجلة. إضافة أخرى؟"))return;
+  CO.push({id:gid(),memberId:mid,year:y,month:m,amount:a,date:Q("#cd").value,by:cu.id});pa();cM();go("con");setTimeout(fCon,50);
+}
+function oBulk(){
+  if(!can("add_con"))return;const{y,m}=nw();const up=U.filter(u=>!gc(u.id,y,m));
+  oM(`<h2>تسجيل جماعي — ${MN[m-1]} ${y}</h2><p style="font-size:13px;color:var(--text-sec);margin-bottom:12px">اختر الأعضاء الذين دفعوا</p>
+  <form onsubmit="sBulk(event)"><input type="hidden" id="bY" value="${y}"><input type="hidden" id="bM" value="${m}">
+  ${up.length?up.map(u=>`<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px;cursor:pointer"><input type="checkbox" name="bk" value="${u.id}"> ${u.name}</label>`).join(""):'<div class="empty">الكل دفع هذا الشهر</div>'}
+  ${up.length?`<div class="fa"><button type="submit" class="btn bp">تسجيل</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div>`:""}</form>`);
+}
+function sBulk(e){
+  e.preventDefault();const y=+Q("#bY").value,m=+Q("#bM").value,d=td();
+  document.querySelectorAll('input[name="bk"]:checked').forEach(cb=>{CO.push({id:gid(),memberId:cb.value,year:y,month:m,amount:A,date:d,by:cu.id})});
+  pa();cM();go("con");setTimeout(fCon,50);
+}
+function dCo(id){if(confirm("حذف هذه المساهمة؟")){CO=CO.filter(c=>c.id!==id);pa();fCon()}}
+
+/* EXPENSES */
+function pgE(){
+  const sorted=[...EX].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  return`<div class="mh"><h1>المصروفات</h1>${can("add_exp")?'<button class="btn bp" onclick="oAE()">+ تسجيل مصروف</button>':""}</div>
+  <div class="sg"><div class="sc"><span class="sl">إجمالي المصروفات</span><span class="sv d">${fm(tEx())} ${C}</span></div>
+  <div class="sc"><span class="sl">عدد العمليات</span><span class="sv">${EX.length}</span></div></div>
+  ${sorted.length?`<div class="card"><div class="tw"><table><thead><tr><th>الوصف</th><th>المستفيد</th><th>المبلغ</th><th>التاريخ</th><th>اللجنة</th>${can("add_exp")?'<th></th>':''}</tr></thead>
+  <tbody>${sorted.map(e=>`<tr><td>${e.desc}</td><td>${e.ben||"—"}</td><td>${fm(e.amount)}</td><td>${e.date||"—"}</td><td><span class="badge b-a">${e.com||"—"}</span></td>
+  ${can("add_exp")?`<td><button class="btn bg bsm" style="color:var(--danger)" onclick="dEx('${e.id}')">حذف</button></td>`:""}</tr>`).join("")}</tbody></table></div></div>`:'<div class="card empty">لا توجد مصروفات</div>'}`;
+}
+function oAE(){
+  if(!can("add_exp"))return;
+  oM(`<h2>تسجيل مصروف</h2><form onsubmit="sEx(event)">
+  <div class="fg"><label>الوصف *</label><input id="ed" required></div>
+  <div class="fg"><label>المستفيد</label><input id="eb"></div>
+  <div class="fg"><label>المبلغ *</label><input id="ea" type="number" required min="1"></div>
+  <div class="fg"><label>التاريخ</label><input id="edt" type="date" value="${td()}"></div>
+  <div class="fg"><label>اللجنة</label><select id="ec"><option value="لجنة التنفيذ">لجنة التنفيذ</option><option value="لجنة معرفة الأحوال">لجنة معرفة الأحوال</option><option value="اللجنة الخارجية">اللجنة الخارجية</option></select></div>
+  <div class="fg"><label>ملاحظات</label><textarea id="en" rows="2"></textarea></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sEx(e){e.preventDefault();EX.push({id:gid(),desc:Q("#ed").value.trim(),ben:Q("#eb").value.trim(),amount:+Q("#ea").value,date:Q("#edt").value,com:Q("#ec").value,notes:Q("#en").value.trim(),by:cu.id});pa();cM();go("exp")}
+function dEx(id){if(confirm("حذف؟")){EX=EX.filter(e=>e.id!==id);pa();go("exp")}}
+
+/* COMMITTEES */
+function pgCm(){
+  return`<div class="mh"><h1>اللجان</h1></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+  ${CM.map(c=>{const ms=c.members.map(mid=>U.find(u=>u.id===mid)).filter(Boolean);
+  return`<div class="card"><h3 style="font-size:15px;font-weight:700;color:var(--accent);margin-bottom:4px">${c.name}</h3>
+  <p style="font-size:12px;color:var(--text-sec);margin-bottom:12px">${c.desc}</p>
+  <div style="font-size:12px;font-weight:600;margin-bottom:6px">الأعضاء (${ms.length})</div>
+  ${ms.length?ms.map(m=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)"><span style="font-size:13px">${m.name}</span>
+  ${can("manage_com")?`<button class="btn bg bsm" style="color:var(--danger)" onclick="rFC('${c.id}','${m.id}')">إزالة</button>`:""}</div>`).join("")
+  :'<div style="font-size:12px;color:var(--text-sec);padding:6px 0">لم يتم تعيين أعضاء</div>'}
+  ${can("manage_com")?`<button class="btn bg" style="margin-top:8px;font-size:12px" onclick="aTC('${c.id}')">+ إضافة عضو</button>`:""}</div>`}).join("")}</div>`;
+}
+function aTC(cid){
+  const c=CM.find(x=>x.id===cid);if(!c)return;const av=U.filter(u=>!c.members.includes(u.id));
+  if(!av.length){alert("جميع الأعضاء مضافون");return}
+  oM(`<h2>إضافة عضو إلى ${c.name}</h2><form onsubmit="sTC(event,'${cid}')">
+  <div class="fg"><label>اختر العضو</label><select id="tcm">${av.map(u=>`<option value="${u.id}">${u.name}</option>`).join("")}</select></div>
+  <div class="fa"><button type="submit" class="btn bp">إضافة</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sTC(e,cid){e.preventDefault();const mid=Q("#tcm").value;const c=CM.find(x=>x.id===cid);if(c&&!c.members.includes(mid))c.members.push(mid);pa();cM();go("com")}
+function rFC(cid,mid){const c=CM.find(x=>x.id===cid);if(c){c.members=c.members.filter(x=>x!==mid);pa();go("com")}}
+
+/* EMERGENCIES */
+function pgEm(){
+  if(!can("view_emg"))return denied();
+  const ac=EM.filter(e=>e.status==="active"),cl=EM.filter(e=>e.status==="closed");
+  return`<div class="mh"><h1>الحالات المستعجلة</h1>${can("manage_emg")?'<button class="btn bd" onclick="oAEm()">+ حالة مستعجلة جديدة</button>':""}</div>
+  <p style="font-size:13px;color:var(--text-sec);margin-bottom:16px">لوائح الحالات المستعجلة — توزع على الأفراد المستعدين وتُجمع لتغطية كل حالة</p>
+  ${ac.length?`<h3 style="font-size:15px;font-weight:600;margin-bottom:10px;color:var(--danger)">النشطة (${ac.length})</h3>${ac.map(rEm).join("")}`:""}
+  ${cl.length?`<h3 style="font-size:15px;font-weight:600;margin:20px 0 10px;color:var(--success)">المغلقة (${cl.length})</h3>${cl.map(rEm).join("")}`:""}
+  ${!EM.length?'<div class="card empty">لا توجد حالات مسجلة</div>':""}`;
+}
+function rEm(em){
+  const col=em.don?em.don.reduce((s,d)=>s+d.amount,0):0;
+  const pct=em.target?Math.min(100,Math.round(col/em.target*100)):0;
+  return`<div class="card" style="margin-bottom:12px">
+  <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px">
+    <div><h4 style="font-size:14px;font-weight:700">${em.title}</h4><p style="font-size:12px;color:var(--text-sec)">${em.desc||""}</p>
+    <p style="font-size:12px;margin-top:4px"><strong>المستفيد:</strong> ${em.ben||"—"} | <strong>التاريخ:</strong> ${em.date||"—"}</p></div>
+    <span class="badge ${em.status==="active"?"b-d":"b-s"}">${em.status==="active"?"نشطة":"مغلقة"}</span>
+  </div>
+  <div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>المُجمع: ${fm(col)} ${C}</span><span>المطلوب: ${fm(em.target||0)} ${C}</span></div>
+  <div class="pbar"><div style="background:${pct>=100?"var(--success)":"var(--accent)"};width:${pct}%"></div></div></div>
+  ${em.don&&em.don.length?`<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">المساهمون (${em.don.length})</div>
+  <div class="tw"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
+  <tbody>${em.don.map(d=>{const u=U.find(x=>x.id===d.mid);return`<tr><td>${u?u.name:d.name||"—"}</td><td>${fm(d.amount)}</td><td>${d.date||"—"}</td></tr>`}).join("")}</tbody></table></div></div>`:""}
+  ${can("manage_emg")?`<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+  <button class="btn bp bsm" onclick="oADn('${em.id}')">+ مساهمة</button>
+  ${em.status==="active"?`<button class="btn bs bsm" onclick="clEm('${em.id}')">إغلاق</button>`:""}
+  <button class="btn bg bsm" style="color:var(--danger)" onclick="dlEm('${em.id}')">حذف</button></div>`:""}</div>`;
+}
+function oAEm(){
+  oM(`<h2>حالة مستعجلة جديدة</h2><form onsubmit="sEm(event)">
+  <div class="fg"><label>العنوان *</label><input id="emt" required></div>
+  <div class="fg"><label>الوصف</label><textarea id="emd" rows="2"></textarea></div>
+  <div class="fg"><label>المستفيد</label><input id="emb"></div>
+  <div class="fg"><label>المبلغ المطلوب</label><input id="ema" type="number" min="0"></div>
+  <div class="fg"><label>التاريخ</label><input id="emdt" type="date" value="${td()}"></div>
+  <div class="fa"><button type="submit" class="btn bd">إنشاء</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sEm(e){e.preventDefault();EM.push({id:gid(),title:Q("#emt").value.trim(),desc:Q("#emd").value.trim(),ben:Q("#emb").value.trim(),target:+Q("#ema").value||0,date:Q("#emdt").value,status:"active",don:[],by:cu.id});pa();cM();go("emg")}
+function oADn(eid){
+  oM(`<h2>إضافة مساهمة</h2><form onsubmit="sDn(event,'${eid}')">
+  <div class="fg"><label>المساهم</label><select id="dnM"><option value="">مساهم خارجي</option>${U.map(u=>`<option value="${u.id}">${u.name}</option>`).join("")}</select></div>
+  <div class="fg"><label>اسم المساهم (خارجي)</label><input id="dnN"></div>
+  <div class="fg"><label>المبلغ *</label><input id="dnA" type="number" required min="1"></div>
+  <div class="fg"><label>التاريخ</label><input id="dnD" type="date" value="${td()}"></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sDn(e,eid){e.preventDefault();const em=EM.find(x=>x.id===eid);if(!em)return;if(!em.don)em.don=[];em.don.push({mid:Q("#dnM").value,name:Q("#dnN").value.trim(),amount:+Q("#dnA").value,date:Q("#dnD").value});pa();cM();go("emg")}
+function clEm(id){const em=EM.find(x=>x.id===id);if(em){em.status="closed";pa();go("emg")}}
+function dlEm(id){if(confirm("حذف؟")){EM=EM.filter(e=>e.id!==id);pa();go("emg")}}
+
+/* MEETINGS */
+function pgMt(){
+  const sorted=[...MT].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+  return`<div class="mh"><h1>الاجتماع السنوي</h1>${can("manage_mtg")?'<button class="btn bp" onclick="oAMt()">+ اجتماع جديد</button>':""}</div>
+  <p style="font-size:13px;color:var(--text-sec);margin-bottom:16px">الاجتماع السنوي لأهل البدوي — للتعارف وصلة الرحم ومناقشة قضايا الأسرة</p>
+  ${sorted.length?sorted.map(rMt).join(""):'<div class="card empty">لم يتم تسجيل اجتماعات</div>'}`;
+}
+function rMt(mt){
+  const col=mt.mc?mt.mc.reduce((s,c)=>s+c.amount,0):0;
+  const pct=mt.budget?Math.min(100,Math.round(col/mt.budget*100)):0;
+  return`<div class="card" style="margin-bottom:14px">
+  <div style="display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:8px">
+    <div><h3 style="font-size:16px;font-weight:700">${mt.title}</h3>
+    <p style="font-size:12px;color:var(--text-sec);margin-top:2px">${mt.loc?"المكان: "+mt.loc:""} ${mt.date?" | التاريخ: "+mt.date:""}</p></div>
+    <span class="badge ${mt.status==="upcoming"?"b-w":mt.status==="done"?"b-s":"b-a"}">${mt.status==="upcoming"?"قادم":mt.status==="done"?"منتهي":"جاري"}</span>
+  </div>
+  ${mt.agenda?`<div style="margin-top:10px;font-size:13px"><strong>جدول الأعمال:</strong><br>${mt.agenda.replace(/\n/g,"<br>")}</div>`:""}
+  <div style="margin-top:12px"><div style="font-size:13px;font-weight:600;margin-bottom:6px">لائحة المساهمة في تغطية الاجتماع</div>
+  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>المُجمع: ${fm(col)} ${C}</span><span>الميزانية: ${fm(mt.budget||0)} ${C}</span></div>
+  <div class="pbar"><div style="background:${pct>=100?"var(--success)":"var(--accent)"};width:${pct}%"></div></div></div>
+  ${mt.mc&&mt.mc.length?`<div style="margin-top:8px"><div class="tw"><table><thead><tr><th>المساهم</th><th>المبلغ</th></tr></thead>
+  <tbody>${mt.mc.map(c=>{const u=U.find(x=>x.id===c.mid);return`<tr><td>${u?u.name:c.name||"—"}</td><td>${fm(c.amount)}</td></tr>`}).join("")}</tbody></table></div></div>`:""}
+  ${can("manage_mtg")?`<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+  <button class="btn bp bsm" onclick="oMtC('${mt.id}')">+ مساهمة</button>
+  <button class="btn bg bsm" onclick="tMtS('${mt.id}')">تغيير الحالة</button>
+  <button class="btn bg bsm" style="color:var(--danger)" onclick="dMt('${mt.id}')">حذف</button></div>`:""}</div>`;
+}
+function oAMt(){
+  oM(`<h2>اجتماع سنوي جديد</h2><form onsubmit="sMt(event)">
+  <div class="fg"><label>العنوان *</label><input id="mtt" required value="الاجتماع السنوي لأهل البدوي ${nw().y}"></div>
+  <div class="fg"><label>التاريخ</label><input id="mtd" type="date"></div>
+  <div class="fg"><label>المكان</label><input id="mtl"></div>
+  <div class="fg"><label>الميزانية (${C})</label><input id="mtb" type="number" min="0"></div>
+  <div class="fg"><label>جدول الأعمال</label><textarea id="mta" rows="4" placeholder="التعارف وصلة الرحم&#10;مراجعة الصندوق&#10;مناقشة قضايا الأسرة"></textarea></div>
+  <div class="fa"><button type="submit" class="btn bp">إنشاء</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sMt(e){e.preventDefault();MT.push({id:gid(),title:Q("#mtt").value.trim(),date:Q("#mtd").value,loc:Q("#mtl").value.trim(),budget:+Q("#mtb").value||0,agenda:Q("#mta").value.trim(),status:"upcoming",mc:[],by:cu.id});pa();cM();go("mtg")}
+function oMtC(mid){
+  oM(`<h2>مساهمة في الاجتماع</h2><form onsubmit="sMtC(event,'${mid}')">
+  <div class="fg"><label>المساهم</label><select id="mcm">${U.map(u=>`<option value="${u.id}">${u.name}</option>`).join("")}</select></div>
+  <div class="fg"><label>المبلغ *</label><input id="mca" type="number" required min="1"></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function sMtC(e,mid){e.preventDefault();const mt=MT.find(x=>x.id===mid);if(!mt)return;mt.mc.push({mid:Q("#mcm").value,amount:+Q("#mca").value,date:td()});pa();cM();go("mtg")}
+function tMtS(mid){const mt=MT.find(x=>x.id===mid);if(!mt)return;mt.status=mt.status==="upcoming"?"active":mt.status==="active"?"done":"upcoming";pa();go("mtg")}
+function dMt(id){if(confirm("حذف؟")){MT=MT.filter(m=>m.id!==id);pa();go("mtg")}}
+
+/* REPORTS */
+function pgR(){
+  if(!can("view_rpt"))return denied();
+  return`<div class="mh"><h1>التقارير</h1></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:20px">
+    <div class="card" style="cursor:pointer" onclick="rArr()"><h3 style="font-size:15px;font-weight:700;margin-bottom:4px">تقرير المتأخرات</h3><p style="font-size:12px;color:var(--text-sec)">جميع الأعضاء المتأخرين</p></div>
+    <div class="card" style="cursor:pointer" onclick="rMon()"><h3 style="font-size:15px;font-weight:700;margin-bottom:4px">التقرير الشهري</h3><p style="font-size:12px;color:var(--text-sec)">ملخص شهر محدد</p></div>
+    <div class="card" style="cursor:pointer" onclick="rAnn()"><h3 style="font-size:15px;font-weight:700;margin-bottom:4px">التقرير السنوي</h3><p style="font-size:12px;color:var(--text-sec)">ملخص شامل للسنة</p></div>
+  </div><div id="rpt"></div>`;
+}
+function rArr(){
+  const rows=U.map(u=>{const a=getArr(u.id);return{u,a,t:a.length*A}}).filter(r=>r.a.length>0).sort((a,b)=>b.a.length-a.a.length);
+  const gt=rows.reduce((s,r)=>s+r.t,0);
+  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">تقرير المتأخرات</h3>
+  ${rows.length?`<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
+  <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th></tr></thead>
+  <tbody>${rows.map(r=>`<tr><td style="font-weight:600">${r.u.name}</td><td><span class="badge b-d">${r.a.length}</span></td>
+  <td>${fm(r.t)} ${C}</td><td style="font-size:11px">${r.a.slice(0,6).map(a=>MN[a.month-1]+" "+a.year).join("، ")}${r.a.length>6?"...":""}</td></tr>`).join("")}</tbody></table></div>`
+  :'<div class="empty" style="color:var(--success)">لا توجد متأخرات</div>'}</div>`;
+}
+function rMon(){
+  const{y,m}=nw();
+  oM(`<h2>اختر الشهر</h2><form onsubmit="gMon(event)">
+  <div class="fg"><label>السنة</label><input id="ry" type="number" value="${y}"></div>
+  <div class="fg"><label>الشهر</label><select id="rm">${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select></div>
+  <div class="fa"><button type="submit" class="btn bp">عرض</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function gMon(e){
+  e.preventDefault();const y=+Q("#ry").value,m=+Q("#rm").value;cM();
+  const mc=CO.filter(c=>c.year===y&&c.month===m),me=EX.filter(ex=>ex.date&&new Date(ex.date).getFullYear()===y&&new Date(ex.date).getMonth()+1===m);
+  const tI=mc.reduce((s,c)=>s+c.amount,0),tO=me.reduce((s,e)=>s+e.amount,0);
+  const paid=mc.map(c=>c.memberId),unpaid=U.filter(u=>!paid.includes(u.id));
+  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">تقرير ${MN[m-1]} ${y}</h3>
+  <div class="sg">
+    <div class="sc"><span class="sl">الوارد</span><span class="sv s">${fm(tI)}</span></div>
+    <div class="sc"><span class="sl">الصادر</span><span class="sv d">${fm(tO)}</span></div>
+    <div class="sc"><span class="sl">الصافي</span><span class="sv a">${fm(tI-tO)}</span></div>
+    <div class="sc"><span class="sl">نسبة التحصيل</span><span class="sv">${U.length?Math.round(mc.length/U.length*100):0}%</span></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">
+    <div><h4 style="font-size:13px;font-weight:600;color:var(--success);margin-bottom:6px">دفعوا (${mc.length})</h4>
+    ${mc.map(c=>{const u=U.find(x=>x.id===c.memberId);return`<div style="padding:3px 0;font-size:12px">${u?u.name:"—"}</div>`}).join("")||'<div style="font-size:12px;color:var(--text-sec)">—</div>'}</div>
+    <div><h4 style="font-size:13px;font-weight:600;color:var(--danger);margin-bottom:6px">لم يدفعوا (${unpaid.length})</h4>
+    ${unpaid.map(u=>`<div style="padding:3px 0;font-size:12px">${u.name}</div>`).join("")||'<div style="font-size:12px;color:var(--success)">الكل دفع</div>'}</div>
+  </div></div>`;
+}
+function rAnn(){
+  const{y}=nw();const yc=CO.filter(c=>c.year===y),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===y);
+  const tI=yc.reduce((s,c)=>s+c.amount,0),tO=ye.reduce((s,e)=>s+e.amount,0);
+  const bd=[];for(let m=1;m<=12;m++){const mc=yc.filter(c=>c.month===m),me=ye.filter(e=>new Date(e.date).getMonth()+1===m);bd.push({mo:MN[m-1],ci:mc.reduce((s,c)=>s+c.amount,0),co:me.reduce((s,e)=>s+e.amount,0),pc:mc.length})}
+  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">التقرير السنوي ${y}</h3>
+  <div class="sg">
+    <div class="sc"><span class="sl">إجمالي الوارد</span><span class="sv s">${fm(tI)}</span></div>
+    <div class="sc"><span class="sl">إجمالي الصادر</span><span class="sv d">${fm(tO)}</span></div>
+    <div class="sc"><span class="sl">الصافي</span><span class="sv a">${fm(tI-tO)}</span></div>
+    <div class="sc"><span class="sl">المتوقع</span><span class="sv">${fm(U.length*A*12)}</span></div>
+  </div>
+  <div class="tw"><table><thead><tr><th>الشهر</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمون</th></tr></thead>
+  <tbody>${bd.map(b=>`<tr><td style="font-weight:600">${b.mo}</td><td style="color:var(--success)">${fm(b.ci)}</td><td style="color:var(--danger)">${fm(b.co)}</td><td>${fm(b.ci-b.co)}</td><td>${b.pc}/${U.length}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+
+/* USER MANAGEMENT */
+function pgU(){
+  if(!can("manage_usr"))return denied();
+  return`<div class="mh"><h1>إدارة المستخدمين</h1><button class="btn bp" onclick="oAM()">+ إضافة مستخدم</button></div>
+  <div class="card"><div class="tw"><table><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الدور</th><th>كلمة المرور</th><th>إجراءات</th></tr></thead>
+  <tbody>${U.map(u=>`<tr><td style="font-weight:600">${u.name}</td><td>${u.username}</td>
+  <td><span class="badge b-a">${RN[u.role]}</span></td><td style="font-size:11px;color:var(--text-sec)">${u.password}</td>
+  <td><button class="btn bg bsm" onclick="oEM('${u.id}')">تعديل</button></td></tr>`).join("")}</tbody></table></div></div>
+  <div class="alert al-w" style="margin-top:16px"><strong>ملاحظة:</strong> شارك بيانات الدخول مع كل عضو. كلمة المرور الافتراضية: 1234</div>`;
+}
+
+if(cu)go("dash");
+</script>
+</body>
+</html>
