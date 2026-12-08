@@ -161,8 +161,10 @@ tr:last-child td{border-bottom:none}
 const A=1000,C="أوقية",MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const RN={admin:"مسؤول النظام",execution:"لجنة التنفيذ",conditions:"لجنة معرفة الأحوال",external:"اللجنة الخارجية",member:"عضو"};
 
+const DATA_VERSION=3;
 function ld(k,f){try{const d=localStorage.getItem("sb_"+k);return d?JSON.parse(d):f}catch{return f}}
 function sv(k,v){try{localStorage.setItem("sb_"+k,JSON.stringify(v))}catch{}}
+function checkVersion(){const v=ld("version",0);if(v<DATA_VERSION){try{const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("sb_")&&k!=="sb_version")keys.push(k)}keys.forEach(k=>localStorage.removeItem(k))}catch{}sv("version",DATA_VERSION);return true}return false}
 function gid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function fm(n){return Number(n).toLocaleString("ar-SA")}
 function nw(){const d=new Date();return{y:d.getFullYear(),m:d.getMonth()+1}}
@@ -180,13 +182,22 @@ function defs(){
   return{u,co,cm};
 }
 
-let U=ld("users",null),CO=ld("contribs",null),CM=ld("committees",null),EX=ld("expenses",[]),EM=ld("emergencies",[]),MT=ld("meetings",[]);
-if(!U||!Array.isArray(U)){const d=defs();U=d.u;CO=d.co;CM=d.cm;pa();}
-if(!Array.isArray(CO))CO=[];
-if(!Array.isArray(CM))CM=[];
-if(!Array.isArray(EX))EX=[];
-if(!Array.isArray(EM))EM=[];
-if(!Array.isArray(MT))MT=[];
+function safeArr(v){return Array.isArray(v)?v:[]}
+function validUser(u){return u&&typeof u==="object"&&u.id&&u.name&&u.username}
+function fixUser(u){if(!validUser(u))return null;return Object.assign({password:"1234",phone:"",joinDate:"2026-01-01",role:"member"},u)}
+function initData(){
+  const reset=checkVersion();
+  if(reset){const d=defs();return{U:d.u,CO:d.co,CM:d.cm,EX:[],EM:[],MT:[],fresh:true}}
+  let u=ld("users",null),co=ld("contribs",null),cm=ld("committees",null);
+  if(!Array.isArray(u)||!u.length||!u.some(validUser)){const d=defs();return{U:d.u,CO:d.co,CM:d.cm,EX:[],EM:[],MT:[],fresh:true}}
+  u=u.map(fixUser).filter(Boolean);
+  co=safeArr(co).filter(c=>c&&c.memberId&&typeof c.amount==="number");
+  cm=safeArr(cm).filter(c=>c&&c.id&&c.name);
+  cm.forEach(c=>{if(!Array.isArray(c.members))c.members=[]});
+  return{U:u,CO:co,CM:cm.length?cm:defs().cm,EX:safeArr(ld("expenses",[])).filter(e=>e&&typeof e.amount==="number"),EM:safeArr(ld("emergencies",[])).filter(e=>e&&e.id),MT:safeArr(ld("meetings",[])).filter(m=>m&&m.id),fresh:false}
+}
+let{U,CO,CM,EX,EM,MT,fresh:_fr}=initData();
+if(_fr)pa();
 function pa(){sv("users",U);sv("contribs",CO);sv("committees",CM);sv("expenses",EX);sv("emergencies",EM);sv("meetings",MT)}
 
 let cu=null;
@@ -218,14 +229,20 @@ function denied(){return'<div class="denied"><h2>غير مصرح</h2><p>ليس �
 
 function Q(s){return document.querySelector(s)}
 let cp="dash";
+function resetAndReload(){const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("sb_"))keys.push(k)}keys.forEach(k=>localStorage.removeItem(k));location.reload()}
 function go(p){
   cp=p;document.querySelectorAll(".ni").forEach(el=>el.classList.toggle("active",el.dataset.p===p));
   const pg={dash:pgD,mem:pgM,con:pgC,exp:pgE,com:pgCm,emg:pgEm,mtg:pgMt,rpt:pgR,usr:pgU};
+  const mc=Q("#mc");
   try{
-    Q("#mc").innerHTML=(pg[p]||pgD)();
+    const html=(pg[p]||pgD)();
+    mc.innerHTML=html||'<div class="card" style="margin:20px;padding:24px"><p>الصفحة فارغة</p></div>';
   }catch(e){
-    Q("#mc").innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger);margin-bottom:12px">خطأ في تحميل الصفحة</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="localStorage.clear();location.reload()">إعادة تعيين البيانات</button></div>';
     console.error("Page render error:",e);
+    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger);margin-bottom:12px">خطأ في تحميل الصفحة</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>';
+  }
+  if(!mc.innerHTML||mc.innerHTML.trim()===""){
+    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><p>تعذر عرض المحتوى</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>';
   }
   if(p==="con")setTimeout(fCon,30);
   if(innerWidth<769)tSb(false);
@@ -240,14 +257,18 @@ function tCo(){return CO.reduce((s,c)=>s+c.amount,0)}
 function tEx(){return EX.reduce((s,e)=>s+e.amount,0)}
 function bal(){return tCo()-tEx()}
 function getArr(uid){
-  const u=U.find(x=>x.id===uid);if(!u)return[];
-  const jd=new Date(u.joinDate||"2026-01-01"),n=new Date(),arr=[];
-  let y=jd.getFullYear(),m=jd.getMonth()+1;
-  while(y<n.getFullYear()||(y===n.getFullYear()&&m<=n.getMonth()+1)){
-    if(!gc(uid,y,m))arr.push({year:y,month:m});
-    m++;if(m>12){m=1;y++}
-  }
-  return arr;
+  try{
+    const u=U.find(x=>x.id===uid);if(!u)return[];
+    const jd=new Date(u.joinDate||"2026-01-01");
+    if(isNaN(jd.getTime()))return[];
+    const n=new Date(),arr=[];
+    let y=jd.getFullYear(),m=jd.getMonth()+1,limit=120;
+    while((y<n.getFullYear()||(y===n.getFullYear()&&m<=n.getMonth()+1))&&limit-->0){
+      if(!gc(uid,y,m))arr.push({year:y,month:m});
+      m++;if(m>12){m=1;y++}
+    }
+    return arr;
+  }catch{return[]}
 }
 function arrNow(){const{y,m}=nw();let c=0;for(const u of U)if(!gc(u.id,y,m))c++;return c}
 
@@ -256,8 +277,8 @@ function pgD(){
   const{y,m}=nw(),b=bal(),tc=tCo(),te=tEx(),an=arrNow();
   const mc=CO.filter(c=>c.year===y&&c.month===m);
   const ae=EM.filter(e=>e.status==="active");
-  const rc=[...CO].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
-  const re=[...EX].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
+  const rc=[...CO].filter(c=>c&&c.memberId).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
+  const re=[...EX].filter(e=>e&&e.desc!==undefined).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
   return`<div class="mh"><h1>لوحة التحكم</h1><span class="chip">${MN[m-1]} ${y}</span></div>
   ${ae.length?`<div class="alert al-d"><strong>تنبيه:</strong> يوجد ${ae.length} حالة مستعجلة نشطة</div>`:""}
   <div class="sg">
@@ -594,6 +615,7 @@ function pgU(){
 }
 
 if(cu)go("dash");
+window.addEventListener("error",function(e){console.error("Global error:",e.message);const mc=Q("#mc");if(mc&&(!mc.innerHTML||mc.innerHTML.trim()==="")){mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger)">خطأ غير متوقع</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>'}});
 </script>
 </body>
 </html>
