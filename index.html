@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>صندوق أسرة البدوي</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{
   --bg:#f5f3f0;--bg-card:#fff;--bg-raised:#eae7e3;--text:#1a1a1a;--text-sec:#5c5650;
@@ -105,11 +106,28 @@ tr:last-child td{border-bottom:none}
 .denied{text-align:center;padding:60px 20px}
 .denied h2{font-size:18px;color:var(--danger);margin-bottom:8px}
 .denied p{color:var(--text-sec);font-size:14px}
+
+/* Loading overlay */
+.loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:12px}
+.loading-overlay.hidden{display:none}
+.spinner{width:40px;height:40px;border:4px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:14px;color:var(--text-sec);font-weight:500}
+/* Sync indicator */
+.sync-bar{position:fixed;top:0;left:0;right:0;height:3px;background:var(--accent);z-index:1000;animation:syncPulse 1s ease-in-out infinite;display:none}
+.sync-bar.active{display:block}
+@keyframes syncPulse{0%,100%{opacity:.4}50%{opacity:1}}
 </style>
 </head>
 <body>
 
-<div class="login-screen" id="LS">
+<div class="sync-bar" id="syncBar"></div>
+<div class="loading-overlay" id="loader">
+  <div class="spinner"></div>
+  <div class="loading-text">جاري تحميل البيانات من Google Sheets...</div>
+</div>
+
+<div class="login-screen" id="LS" style="display:none">
   <div class="login-box">
     <h1>صندوق أهل البدوي</h1>
     <div class="sub">أسرة البدوي — نظام إدارة الصندوق العائلي</div>
@@ -161,14 +179,36 @@ tr:last-child td{border-bottom:none}
 const A=1000,C="أوقية",MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const RN={admin:"مسؤول النظام",execution:"لجنة التنفيذ",conditions:"لجنة معرفة الأحوال",external:"اللجنة الخارجية",member:"عضو"};
 
-const DATA_VERSION=3;
-function ld(k,f){try{const d=localStorage.getItem("sb_"+k);return d?JSON.parse(d):f}catch{return f}}
-function sv(k,v){try{localStorage.setItem("sb_"+k,JSON.stringify(v))}catch{}}
-function checkVersion(){const v=ld("version",0);if(v<DATA_VERSION){try{const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("sb_")&&k!=="sb_version")keys.push(k)}keys.forEach(k=>localStorage.removeItem(k))}catch{}sv("version",DATA_VERSION);return true}return false}
+/*=== GOOGLE SHEETS CONFIG ===*/
+// ⬇️ ضع هنا رابط Google Apps Script بعد النشر
+const API_URL = "https://script.google.com/macros/s/AKfycbwcZZQUZdDbrky-D86MdXG9Nwcl9goanOZFDSQwNSIYFjAANqG0wUotvHQh67Gt5m12hg/exec";
+// =============================
+
+/* Data */
+let U=[],CO=[],CM=[],EX=[],EM=[],MT=[];
+let cu=null;
+let _syncing=false;
+
+/* Helpers */
 function gid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function fm(n){return Number(n).toLocaleString("ar-SA")}
 function nw(){const d=new Date();return{y:d.getFullYear(),m:d.getMonth()+1}}
 function td(){return new Date().toISOString().slice(0,10)}
+function Q(s){return document.querySelector(s)}
+function safeArr(v){return Array.isArray(v)?v:[]}
+function validUser(u){return u&&typeof u==="object"&&u.id&&u.name&&u.username}
+function fixUser(u){if(!validUser(u))return null;return Object.assign({password:"1234",phone:"",joinDate:"2026-01-01",role:"member"},u)}
+
+/* Loading & sync indicators */
+function showLoader(msg){Q("#loader").classList.remove("hidden");if(msg)Q(".loading-text").textContent=msg}
+function hideLoader(){Q("#loader").classList.add("hidden")}
+function showSync(){Q("#syncBar").classList.add("active");_syncing=true}
+function hideSync(){Q("#syncBar").classList.remove("active");_syncing=false}
+
+/*=== DATA LAYER: Google Sheets + localStorage fallback ===*/
+function ld(k,f){try{const d=localStorage.getItem("sb_"+k);return d?JSON.parse(d):f}catch{return f}}
+function sv(k,v){try{localStorage.setItem("sb_"+k,JSON.stringify(v))}catch{}}
+function paLocal(){sv("users",U);sv("contribs",CO);sv("committees",CM);sv("expenses",EX);sv("emergencies",EM);sv("meetings",MT)}
 
 function defs(){
   const u=[{id:"u1",name:"محمدن محمد البدوي",username:"محمدن",password:"1234",role:"admin",phone:"",joinDate:"2026-01-01"}];
@@ -182,26 +222,83 @@ function defs(){
   return{u,co,cm};
 }
 
-function safeArr(v){return Array.isArray(v)?v:[]}
-function validUser(u){return u&&typeof u==="object"&&u.id&&u.name&&u.username}
-function fixUser(u){if(!validUser(u))return null;return Object.assign({password:"1234",phone:"",joinDate:"2026-01-01",role:"member"},u)}
-function initData(){
-  const reset=checkVersion();
-  if(reset){const d=defs();return{U:d.u,CO:d.co,CM:d.cm,EX:[],EM:[],MT:[],fresh:true}}
-  let u=ld("users",null),co=ld("contribs",null),cm=ld("committees",null);
-  if(!Array.isArray(u)||!u.length||!u.some(validUser)){const d=defs();return{U:d.u,CO:d.co,CM:d.cm,EX:[],EM:[],MT:[],fresh:true}}
-  u=u.map(fixUser).filter(Boolean);
-  co=safeArr(co).filter(c=>c&&c.memberId&&typeof c.amount==="number");
-  cm=safeArr(cm).filter(c=>c&&c.id&&c.name);
-  cm.forEach(c=>{if(!Array.isArray(c.members))c.members=[]});
-  return{U:u,CO:co,CM:cm.length?cm:defs().cm,EX:safeArr(ld("expenses",[])).filter(e=>e&&typeof e.amount==="number"),EM:safeArr(ld("emergencies",[])).filter(e=>e&&e.id),MT:safeArr(ld("meetings",[])).filter(m=>m&&m.id),fresh:false}
+/* Load from Google Sheets */
+async function loadFromSheets(){
+  if(!API_URL) return false;
+  try{
+    const res=await fetch(API_URL+"?action=load");
+    const json=await res.json();
+    if(!json.success||!json.data) return false;
+    const d=json.data;
+    const nd=v=>(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T/.test(v))?new Date(v).toISOString().slice(0,10):v;
+    const fixRow=o=>{if(!o||typeof o!=="object")return o;for(const k of ["date","joinDate"])if(k in o)o[k]=nd(o[k]);for(const k of ["password","username","phone","id","memberId"])if(k in o&&o[k]!==""&&o[k]!=null)o[k]=String(o[k]);return o};
+    for(const k of Object.keys(d))if(Array.isArray(d[k]))d[k].forEach(fixRow);
+    U=safeArr(d.users).map(fixUser).filter(Boolean);
+    CO=safeArr(d.contribs).filter(c=>c&&c.memberId&&typeof c.amount==="number");
+    CM=safeArr(d.committees).filter(c=>c&&c.id&&c.name);
+    CM.forEach(c=>{if(!Array.isArray(c.members))c.members=[]});
+    EX=safeArr(d.expenses).filter(e=>e&&typeof e.amount==="number");
+    EM=safeArr(d.emergencies).filter(e=>e&&e.id);
+    EM.forEach(e=>{if(!Array.isArray(e.don))e.don=[]});
+    MT=safeArr(d.meetings).filter(m=>m&&m.id);
+    MT.forEach(m=>{if(!Array.isArray(m.mc))m.mc=[]});
+    if(!U.length){const def=defs();U=def.u;CO=def.co;CM=def.cm;await saveToSheets()}
+    paLocal();
+    return true;
+  }catch(e){console.error("Sheets load error:",e);return false}
 }
-let{U,CO,CM,EX,EM,MT,fresh:_fr}=initData();
-if(_fr)pa();
-function pa(){sv("users",U);sv("contribs",CO);sv("committees",CM);sv("expenses",EX);sv("emergencies",EM);sv("meetings",MT)}
 
-let cu=null;
+/* Save to Google Sheets */
+async function saveToSheets(){
+  if(!API_URL){paLocal();return}
+  showSync();
+  try{
+    await fetch(API_URL+"?action=save",{
+      method:"POST",
+      headers:{"Content-Type":"text/plain"},
+      body:JSON.stringify({users:U,contribs:CO,expenses:EX,committees:CM,emergencies:EM,meetings:MT})
+    });
+  }catch(e){console.error("Sheets save error:",e)}
+  paLocal();
+  hideSync();
+}
 
+/* pa = persist all — now saves to Sheets */
+function pa(){saveToSheets()}
+
+/* Init data: try Sheets first, fallback to localStorage */
+async function initApp(){
+  showLoader("جاري تحميل البيانات...");
+  let loaded=false;
+  if(API_URL){
+    showLoader("جاري الاتصال بـ Google Sheets...");
+    loaded=await loadFromSheets();
+  }
+  if(!loaded){
+    // Fallback: localStorage
+    let u=ld("users",null),co=ld("contribs",null),cm=ld("committees",null);
+    if(Array.isArray(u)&&u.length&&u.some(validUser)){
+      U=u.map(fixUser).filter(Boolean);
+      CO=safeArr(co).filter(c=>c&&c.memberId&&typeof c.amount==="number");
+      CM=safeArr(cm).filter(c=>c&&c.id&&c.name);
+      CM.forEach(c=>{if(!Array.isArray(c.members))c.members=[]});
+      EX=safeArr(ld("expenses",[])).filter(e=>e&&typeof e.amount==="number");
+      EM=safeArr(ld("emergencies",[])).filter(e=>e&&e.id);
+      MT=safeArr(ld("meetings",[])).filter(m=>m&&m.id);
+    }else{
+      const d=defs();U=d.u;CO=d.co;CM=d.cm;EX=[];EM=[];MT=[];
+      paLocal();
+    }
+    if(!CM.length)CM=defs().cm;
+  }
+  hideLoader();
+  // Auto-login
+  const sid=ld("session",null);
+  if(sid){const u=U.find(x=>x.id===sid);if(u){cu=u;enterApp();return}}
+  Q("#LS").style.display="flex";
+}
+
+/* LOGIN / AUTH */
 function login(e){
   e.preventDefault();
   const un=Q("#lu").value.trim(),pw=Q("#lp").value;
@@ -218,8 +315,6 @@ function enterApp(){
   go("dash");
 }
 
-(function(){const sid=ld("session",null);if(sid){const u=U.find(x=>x.id===sid);if(u){cu=u;enterApp()}}})();
-
 function can(a){
   if(!cu)return false;if(cu.role==="admin")return true;
   const p={view_dash:1,manage_mem:["admin","execution"],add_con:["admin","execution"],view_con:1,add_exp:["admin","execution"],view_exp:1,manage_com:["admin"],manage_emg:["admin","execution","conditions"],view_emg:1,manage_mtg:["admin","execution"],view_rpt:["admin","execution","conditions"],manage_usr:["admin"]};
@@ -227,9 +322,7 @@ function can(a){
 }
 function denied(){return'<div class="denied"><h2>غير مصرح</h2><p>ليس لديك صلاحية الوصول لهذه الصفحة</p></div>'}
 
-function Q(s){return document.querySelector(s)}
 let cp="dash";
-function resetAndReload(){const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("sb_"))keys.push(k)}keys.forEach(k=>localStorage.removeItem(k));location.reload()}
 function go(p){
   cp=p;document.querySelectorAll(".ni").forEach(el=>el.classList.toggle("active",el.dataset.p===p));
   const pg={dash:pgD,mem:pgM,con:pgC,exp:pgE,com:pgCm,emg:pgEm,mtg:pgMt,rpt:pgR,usr:pgU};
@@ -239,10 +332,10 @@ function go(p){
     mc.innerHTML=html||'<div class="card" style="margin:20px;padding:24px"><p>الصفحة فارغة</p></div>';
   }catch(e){
     console.error("Page render error:",e);
-    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger);margin-bottom:12px">خطأ في تحميل الصفحة</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>';
+    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger);margin-bottom:12px">خطأ في تحميل الصفحة</h2><p>'+e.message+'</p></div>';
   }
   if(!mc.innerHTML||mc.innerHTML.trim()===""){
-    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><p>تعذر عرض المحتوى</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>';
+    mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><p>تعذر عرض المحتوى</p></div>';
   }
   if(p==="con")setTimeout(fCon,30);
   if(innerWidth<769)tSb(false);
@@ -272,6 +365,33 @@ function getArr(uid){
 }
 function arrNow(){const{y,m}=nw();let c=0;for(const u of U)if(!gc(u.id,y,m))c++;return c}
 
+/*=== EXCEL EXPORT ===*/
+function exportExcel(data,headers,fileName){
+  const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
+  // Set RTL and column widths
+  ws['!cols']=headers.map(()=>({wch:18}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
+  XLSX.writeFile(wb,fileName+".xlsx");
+}
+function exportContribs(y,m){
+  let f=CO.filter(c=>c.year===y);if(m>0)f=f.filter(c=>c.month===m);
+  const data=f.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—",MN[c.month-1]+" "+c.year,c.amount,c.date||"—"]});
+  exportExcel(data,["العضو","الشهر","المبلغ","تاريخ الدفع"],`مساهمات_${m>0?MN[m-1]+"_":""}${y}`);
+}
+function exportArrears(){
+  const rows=U.map(u=>{const a=getArr(u.id);return{u,a,t:a.length*A}}).filter(r=>r.a.length>0);
+  const data=rows.map(r=>[r.u.name,r.a.length,r.t,r.a.map(a=>MN[a.month-1]+" "+a.year).join("، ")]);
+  exportExcel(data,["العضو","عدد الأشهر","المبلغ المستحق","الأشهر المتأخرة"],"المتأخرات");
+}
+function exportMonthly(y,m){
+  const mc=CO.filter(c=>c.year===y&&c.month===m);
+  const paid=mc.map(c=>c.memberId),unpaid=U.filter(u=>!paid.includes(u.id));
+  const paidRows=mc.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—","دفع",c.amount,c.date||"—"]});
+  const unpaidRows=unpaid.map(u=>[u.name,"لم يدفع",A,"—"]);
+  exportExcel([...paidRows,...unpaidRows],["العضو","الحالة","المبلغ","تاريخ الدفع"],`تقرير_${MN[m-1]}_${y}`);
+}
+
 /* DASHBOARD */
 function pgD(){
   const{y,m}=nw(),b=bal(),tc=tCo(),te=tEx(),an=arrNow();
@@ -279,7 +399,8 @@ function pgD(){
   const ae=EM.filter(e=>e.status==="active");
   const rc=[...CO].filter(c=>c&&c.memberId).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
   const re=[...EX].filter(e=>e&&e.desc!==undefined).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5);
-  return`<div class="mh"><h1>لوحة التحكم</h1><span class="chip">${MN[m-1]} ${y}</span></div>
+  const connStatus=API_URL?'<span class="badge b-s">متصل بـ Google Sheets</span>':'<span class="badge b-w">وضع محلي</span>';
+  return`<div class="mh"><h1>لوحة التحكم</h1><div style="display:flex;gap:8px;align-items:center"><span class="chip">${MN[m-1]} ${y}</span>${connStatus}</div></div>
   ${ae.length?`<div class="alert al-d"><strong>تنبيه:</strong> يوجد ${ae.length} حالة مستعجلة نشطة</div>`:""}
   <div class="sg">
     <div class="sc"><span class="sl">رصيد الصندوق</span><span class="sv a">${fm(b)} <small style="font-size:13px">${C}</small></span></div>
@@ -302,7 +423,8 @@ function pgD(){
 /* MEMBERS */
 function pgM(){
   return`<div class="mh"><h1>الأعضاء <span class="chip">${U.length}</span></h1>
-  ${can("manage_mem")?'<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>':""}</div>
+  <div style="display:flex;gap:8px">${can("manage_mem")?'<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>':''}
+  <button class="btn bg" onclick="exportExcel(U.map((u,i)=>[i+1,u.name,u.phone||String.fromCharCode(8212),u.joinDate||String.fromCharCode(8212),RN[u.role]||String.fromCharCode(39099)]),['#','الاسم','الهاتف','الانضمام','الدور'],'الأعضاء')">📥 تصدير Excel</button></div></div>
   ${U.length?`<div class="card"><div class="tw"><table>
   <thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>الانضمام</th><th>الدور</th><th>الحالة</th>${can("manage_mem")?'<th>إجراءات</th>':''}</tr></thead>
   <tbody>${U.map((u,i)=>{const ar=getArr(u.id);return`<tr><td>${i+1}</td><td style="font-weight:600">${u.name}</td><td style="direction:ltr;text-align:right">${u.phone||"—"}</td>
@@ -355,6 +477,7 @@ function pgC(){
     <select id="cY" onchange="fCon()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg)">${ys.map(yr=>`<option value="${yr}" ${yr===y?"selected":""}>${yr}</option>`).join("")}</select>
     <select id="cM" onchange="fCon()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-family:var(--font);font-size:13px;background:var(--bg)"><option value="0">كل الشهور</option>${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select>
     ${can("add_con")?`<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>`:""}
+    <button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير Excel</button>
   </div></div>
   <div class="alert al-w">المساهمة الشهرية: <strong>${fm(A)} ${C}</strong> — تُستحق يوم 1 من كل شهر</div>
   <div id="ct"></div>`;
@@ -400,7 +523,8 @@ function dCo(id){if(confirm("حذف هذه المساهمة؟")){CO=CO.filter(c=
 /* EXPENSES */
 function pgE(){
   const sorted=[...EX].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-  return`<div class="mh"><h1>المصروفات</h1>${can("add_exp")?'<button class="btn bp" onclick="oAE()">+ تسجيل مصروف</button>':""}</div>
+  return`<div class="mh"><h1>المصروفات</h1><div style="display:flex;gap:8px">${can("add_exp")?'<button class="btn bp" onclick="oAE()">+ تسجيل مصروف</button>':''}
+  <button class="btn bg" onclick="exportExcel(EX.map(e=>[e.desc,e.ben||String.fromCharCode(8212),e.amount,e.date||String.fromCharCode(8212),e.com||String.fromCharCode(8212)]),['الوصف','المستفيد','المبلغ','التاريخ','اللجنة'],'المصروفات')">📥 تصدير Excel</button></div></div>
   <div class="sg"><div class="sc"><span class="sl">إجمالي المصروفات</span><span class="sv d">${fm(tEx())} ${C}</span></div>
   <div class="sc"><span class="sl">عدد العمليات</span><span class="sv">${EX.length}</span></div></div>
   ${sorted.length?`<div class="card"><div class="tw"><table><thead><tr><th>الوصف</th><th>المستفيد</th><th>المبلغ</th><th>التاريخ</th><th>اللجنة</th>${can("add_exp")?'<th></th>':''}</tr></thead>
@@ -555,7 +679,8 @@ function pgR(){
 function rArr(){
   const rows=U.map(u=>{const a=getArr(u.id);return{u,a,t:a.length*A}}).filter(r=>r.a.length>0).sort((a,b)=>b.a.length-a.a.length);
   const gt=rows.reduce((s,r)=>s+r.t,0);
-  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">تقرير المتأخرات</h3>
+  Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير المتأخرات</h3>
+  <button class="btn bg bsm" onclick="exportArrears()">📥 تصدير Excel</button></div>
   ${rows.length?`<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
   <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th></tr></thead>
   <tbody>${rows.map(r=>`<tr><td style="font-weight:600">${r.u.name}</td><td><span class="badge b-d">${r.a.length}</span></td>
@@ -574,7 +699,8 @@ function gMon(e){
   const mc=CO.filter(c=>c.year===y&&c.month===m),me=EX.filter(ex=>ex.date&&new Date(ex.date).getFullYear()===y&&new Date(ex.date).getMonth()+1===m);
   const tI=mc.reduce((s,c)=>s+c.amount,0),tO=me.reduce((s,e)=>s+e.amount,0);
   const paid=mc.map(c=>c.memberId),unpaid=U.filter(u=>!paid.includes(u.id));
-  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">تقرير ${MN[m-1]} ${y}</h3>
+  Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير ${MN[m-1]} ${y}</h3>
+  <button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير Excel</button></div>
   <div class="sg">
     <div class="sc"><span class="sl">الوارد</span><span class="sv s">${fm(tI)}</span></div>
     <div class="sc"><span class="sl">الصادر</span><span class="sv d">${fm(tO)}</span></div>
@@ -611,11 +737,17 @@ function pgU(){
   <tbody>${U.map(u=>`<tr><td style="font-weight:600">${u.name}</td><td>${u.username}</td>
   <td><span class="badge b-a">${RN[u.role]}</span></td><td style="font-size:11px;color:var(--text-sec)">${u.password}</td>
   <td><button class="btn bg bsm" onclick="oEM('${u.id}')">تعديل</button></td></tr>`).join("")}</tbody></table></div></div>
-  <div class="alert al-w" style="margin-top:16px"><strong>ملاحظة:</strong> شارك بيانات الدخول مع كل عضو. كلمة المرور الافتراضية: 1234</div>`;
+  <div class="alert al-w" style="margin-top:16px"><strong>ملاحظة:</strong> شارك بيانات الدخول مع كل عضو. كلمة المرور الافتراضية: 1234</div>
+  ${API_URL?`<div class="card" style="margin-top:16px"><h3 style="font-size:14px;font-weight:600;margin-bottom:8px">إعدادات Google Sheets</h3>
+  <p style="font-size:12px;color:var(--text-sec);margin-bottom:8px">النظام متصل بـ Google Sheets. البيانات مشتركة بين جميع المستخدمين.</p>
+  <button class="btn bp bsm" onclick="loadFromSheets().then(()=>go(cp))">🔄 تحديث من Sheets</button></div>`
+  :`<div class="card" style="margin-top:16px;border:2px dashed var(--warning)"><h3 style="font-size:14px;font-weight:600;margin-bottom:8px;color:var(--warning)">⚠️ وضع محلي</h3>
+  <p style="font-size:12px;color:var(--text-sec)">البيانات محفوظة في هذا المتصفح فقط. لربط النظام بـ Google Sheets وجعل البيانات مشتركة، اتبع دليل الإعداد.</p></div>`}`;
 }
 
-if(cu)go("dash");
-window.addEventListener("error",function(e){console.error("Global error:",e.message);const mc=Q("#mc");if(mc&&(!mc.innerHTML||mc.innerHTML.trim()==="")){mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger)">خطأ غير متوقع</h2><p>'+e.message+'</p><button class="btn bp" style="margin-top:12px" onclick="resetAndReload()">إعادة تعيين البيانات</button></div>'}});
+/* INIT */
+initApp();
+window.addEventListener("error",function(e){console.error("Global error:",e.message);const mc=Q("#mc");if(mc&&(!mc.innerHTML||mc.innerHTML.trim()==="")){mc.innerHTML='<div class="card" style="margin:20px;padding:24px"><h2 style="color:var(--danger)">خطأ غير متوقع</h2><p>'+e.message+'</p></div>'}});
 </script>
 </body>
 </html>
