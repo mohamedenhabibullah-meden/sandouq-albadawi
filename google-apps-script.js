@@ -2,12 +2,14 @@
  * صندوق أهل البدوي — Google Apps Script API
  * ============================================
  * خطوات التنصيب:
- * 1. افتح Google Sheets
- * 2. Extensions > Apps Script
+ * 1. افتح Google Sheets جديد
+ * 2. اذهب إلى Extensions > Apps Script
  * 3. الصق هذا الكود
- * 4. Deploy > New Deployment > Web app
- * 5. Execute as: Me — Who has access: Anyone
- * 6. اضغط Deploy وانسخ الرابط وضعه في API_URL داخل index.html
+ * 4. اضغط Deploy > New Deployment
+ * 5. اختر Web app
+ * 6. Execute as: Me
+ * 7. Who has access: Anyone
+ * 8. اضغط Deploy وانسخ الرابط
  */
 
 const SHEET_NAMES = {
@@ -72,6 +74,7 @@ function getOrCreateSheet(name) {
 }
 
 function initSheets() {
+  // Create all sheets with headers
   const headers = {
     [SHEET_NAMES.users]: ["id", "name", "username", "password", "role", "phone", "joinDate"],
     [SHEET_NAMES.contribs]: ["id", "memberId", "year", "month", "amount", "date", "by"],
@@ -89,16 +92,19 @@ function initSheets() {
     }
   }
 
+  // Insert default data if users sheet is empty (only headers)
   const usersSheet = getOrCreateSheet(SHEET_NAMES.users);
   if (usersSheet.getLastRow() <= 1) {
     usersSheet.appendRow(["u1", "محمدن محمد البدوي", "محمدن", "1234", "admin", "", "2026-01-01"]);
 
+    // Default contributions for first 7 months
     const contribSheet = getOrCreateSheet(SHEET_NAMES.contribs);
     for (let m = 1; m <= 7; m++) {
       const id = Utilities.getUuid().slice(0, 10);
       contribSheet.appendRow([id, "u1", 2026, m, 1000, "2026-" + String(m).padStart(2, "0") + "-01", "system"]);
     }
 
+    // Default committees
     const comSheet = getOrCreateSheet(SHEET_NAMES.committees);
     comSheet.appendRow(["c1", "لجنة معرفة الأحوال", "conditions", "متابعة أحوال الأسر ومعرفة الحالات الطارئة وإبلاغ لجنة التنفيذ", "[]"]);
     comSheet.appendRow(["c2", "لجنة التنفيذ", "execution", "إدارة الصرف واتخاذ القرارات المالية وتنفيذ أوامر الصندوق", "[]"]);
@@ -120,9 +126,11 @@ function sheetToArray(sheetName) {
     const obj = {};
     headers.forEach((h, i) => {
       let val = row[i];
+      // Parse JSON arrays/objects stored as strings
       if (typeof val === "string" && (val.startsWith("[") || val.startsWith("{"))) {
-        try { val = JSON.parse(val); } catch (err) {}
+        try { val = JSON.parse(val); } catch {}
       }
+      // Convert numbers
       if (["year", "month", "amount", "target", "budget"].includes(h) && val !== "" && val !== null) {
         val = Number(val);
       }
@@ -150,18 +158,21 @@ function saveSheet(sheetKey, dataArray) {
   const sheetName = SHEET_NAMES[sheetKey] || sheetKey;
   const sheet = getOrCreateSheet(sheetName);
 
+  // Get headers
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
 
+  // Clear data rows (keep headers)
   if (sheet.getLastRow() > 1) {
     sheet.deleteRows(2, sheet.getLastRow() - 1);
   }
 
+  // Write data
   if (dataArray && dataArray.length > 0) {
     const rows = dataArray.map(obj => {
       return headers.map(h => {
         let val = obj[h];
         if (val === undefined || val === null) return "";
-        if (typeof val === "object") {
+        if (Array.isArray(val) || (typeof val === "object" && !Array.isArray(val) && val !== null)) {
           return JSON.stringify(val);
         }
         return val;
