@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>صندوق أسرة البدوي</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
 :root{
   --bg:#f0f2f5;--bg-card:#ffffff;--bg-raised:#f8f9fb;--text:#111827;--text-sec:#6b7280;
@@ -308,6 +308,7 @@ tbody tr:hover{background:var(--bg-raised)}
       <div class="ns">فعاليات</div>
       <button class="ni" data-p="mtg" onclick="go('mtg')"><span class="ni-icon">📅</span>الاجتماع السنوي</button>
       <div class="ns">تقارير</div>
+      <button class="ni" data-p="acc" onclick="go('acc')"><span class="ni-icon">👤</span>حسابي</button>
       <button class="ni" data-p="rpt" onclick="go('rpt')"><span class="ni-icon">📈</span>التقارير</button>
       <div id="adnav"></div>
     </nav>
@@ -453,7 +454,7 @@ function enterApp(){
 
 function can(a){
   if(!cu)return false;if(cu.role==="admin")return true;
-  const p={view_dash:1,manage_mem:["admin","execution"],add_con:["admin","execution"],view_con:1,add_exp:["admin","execution"],view_exp:1,manage_com:["admin"],manage_emg:["admin","execution","conditions"],view_emg:1,manage_mtg:["admin","execution"],view_rpt:["admin","execution","conditions"],manage_usr:["admin"]};
+  const p={view_dash:1,manage_mem:["admin","execution"],add_con:["admin","execution"],view_con:1,add_exp:["admin","execution"],view_exp:1,manage_com:["admin"],manage_emg:["admin","execution","conditions"],view_emg:1,manage_mtg:["admin","execution"],view_rpt:["admin","execution","conditions"],manage_usr:["admin"],export_share:["admin","execution","conditions","external"],view_acc:1};
   const v=p[a];if(v===1)return true;return(v||[]).includes(cu.role);
 }
 function denied(){return'<div class="denied"><h2>غير مصرح</h2><p>ليس لديك صلاحية الوصول لهذه الصفحة</p></div>'}
@@ -461,7 +462,7 @@ function denied(){return'<div class="denied"><h2>غير مصرح</h2><p>ليس �
 let cp="dash";
 function go(p){
   cp=p;document.querySelectorAll(".ni").forEach(el=>el.classList.toggle("active",el.dataset.p===p));
-  const pg={dash:pgD,mem:pgM,con:pgC,exp:pgE,com:pgCm,emg:pgEm,mtg:pgMt,rpt:pgR,usr:pgU};
+  const pg={dash:pgD,mem:pgM,con:pgC,exp:pgE,com:pgCm,emg:pgEm,mtg:pgMt,acc:pgAcc,rpt:pgR,usr:pgU};
   const mc=Q("#mc");
   try{
     const html=(pg[p]||pgD)();
@@ -501,29 +502,115 @@ function getArr(uid){
 }
 function arrNow(){const{y,m}=nw();let c=0;for(const u of U)if(!gc(u.id,y,m))c++;return c}
 
-function exportExcel(data,headers,fileName){
-  const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
-  ws['!cols']=headers.map(()=>({wch:18}));
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,"Sheet1");
-  XLSX.writeFile(wb,fileName+".xlsx");
+const WA_GROUP="https://chat.whatsapp.com/JpNBdhARdOp8rBaBHCWzZW?s=sh&p=a&iam=2";
+const YEARS=[];for(let i=2024;i<=2040;i++)YEARS.push(i);
+
+function buildReportHTML(title,headers,rows,summary){
+  let h=`<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;min-width:600px;max-width:800px">
+  <div style="text-align:center;margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid #6366f1">
+    <h2 style="color:#6366f1;margin:0 0 4px;font-size:20px">صندوق أسرة البدوي</h2>
+    <h3 style="color:#374151;margin:0;font-size:16px">${title}</h3>
+    <p style="color:#6b7280;font-size:11px;margin:4px 0 0">${td()}</p>
+  </div>`;
+  if(summary)h+=`<div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">${summary}</div>`;
+  h+=`<table style="width:100%;border-collapse:collapse;font-size:13px">
+  <thead><tr>${headers.map(hd=>`<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600">${hd}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map((r,i)=>`<tr style="background:${i%2===0?"#f9fafb":"#fff"}">${r.map(c=>`<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  <div style="margin-top:14px;text-align:center;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:8px">تم إنشاء هذا التقرير بواسطة نظام صندوق أسرة البدوي</div></div>`;
+  return h;
 }
+
+function summaryBox(label,val,color){return`<div style="flex:1;min-width:120px;background:${color||"#f3f4f6"};padding:10px 14px;border-radius:10px;text-align:center"><div style="font-size:11px;color:#6b7280">${label}</div><div style="font-size:17px;font-weight:700;color:#111827">${val}</div></div>`}
+
+async function captureAndShare(title){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير والمشاركة");return}
+  const el=document.getElementById("rptCapture");
+  if(!el){alert("لا يوجد تقرير للتصدير");return}
+  try{
+    const btn=document.getElementById("shareActions");if(btn)btn.style.display="none";
+    const canvas=await html2canvas(el,{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false});
+    if(btn)btn.style.display="";
+    canvas.toBlob(function(blob){
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");a.href=url;a.download=title+".png";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),5000);
+    },"image/png");
+  }catch(e){alert("خطأ في التصدير: "+e.message)}
+}
+
+function shareWhatsApp(title){
+  if(!can("export_share")){alert("ليس لديك صلاحية المشاركة");return}
+  const msg=encodeURIComponent("📊 "+title+" — صندوق أسرة البدوي\n\nتم تصدير التقرير كصورة. يرجى مراجعته.");
+  window.open("https://api.whatsapp.com/send?text="+msg,"_blank");
+}
+
+function shareButtons(title){
+  if(!can("export_share"))return"";
+  return`<div id="shareActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+  <button class="btn bp bsm" onclick="captureAndShare('${title}')">📥 تحميل كصورة</button>
+  <button class="btn bs bsm" onclick="shareWhatsApp('${title}')" style="background:#25d366;color:#fff">📱 مشاركة واتساب</button></div>`;
+}
+
 function exportContribs(y,m){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
   let f=CO.filter(c=>c.year===y);if(m>0)f=f.filter(c=>c.month===m);
-  const data=f.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—",MN[c.month-1]+" "+c.year,c.amount,c.date||"—"]});
-  exportExcel(data,["العضو","الشهر","المبلغ","تاريخ الدفع"],`مساهمات_${m>0?MN[m-1]+"_":""}${y}`);
+  const rows=f.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—",MN[c.month-1]+" "+c.year,fm(c.amount),c.date||"—"]});
+  const t=f.reduce((s,c)=>s+c.amount,0);
+  const title=`مساهمات ${m>0?MN[m-1]+" ":""}${y}`;
+  const sum=summaryBox("الإجمالي",fm(t)+" "+C,"#ecfdf5")+summaryBox("العدد",f.length,"#eef2ff");
+  oM(buildReportHTML(title,["العضو","الشهر","المبلغ","تاريخ الدفع"],rows,sum)+shareButtons(title));
 }
 function exportArrears(){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
   const rows=U.map(u=>{const a=getArr(u.id);return{u,a,t:a.length*A}}).filter(r=>r.a.length>0);
-  const data=rows.map(r=>[r.u.name,r.a.length,r.t,r.a.map(a=>MN[a.month-1]+" "+a.year).join("، ")]);
-  exportExcel(data,["العضو","عدد الأشهر","المبلغ المستحق","الأشهر المتأخرة"],"المتأخرات");
+  const data=rows.map(r=>[r.u.name,r.a.length+"",fm(r.t)+" "+C,r.a.slice(0,4).map(a=>MN[a.month-1]+" "+a.year).join("، ")+(r.a.length>4?"...":"")]);
+  const gt=rows.reduce((s,r)=>s+r.t,0);
+  const sum=summaryBox("الإجمالي",fm(gt)+" "+C,"#fef2f2")+summaryBox("المتأخرون",rows.length,"#fef2f2");
+  oM(buildReportHTML("تقرير المتأخرات",["العضو","الأشهر","المبلغ","التفاصيل"],data,sum)+shareButtons("تقرير_المتأخرات"));
 }
 function exportMonthly(y,m){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
   const mc=CO.filter(c=>c.year===y&&c.month===m);
   const paid=mc.map(c=>c.memberId),unpaid=U.filter(u=>!paid.includes(u.id));
-  const paidRows=mc.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—","دفع",c.amount,c.date||"—"]});
-  const unpaidRows=unpaid.map(u=>[u.name,"لم يدفع",A,"—"]);
-  exportExcel([...paidRows,...unpaidRows],["العضو","الحالة","المبلغ","تاريخ الدفع"],`تقرير_${MN[m-1]}_${y}`);
+  const paidRows=mc.map(c=>{const u=U.find(x=>x.id===c.memberId);return[u?u.name:"—",'<span style="color:#10b981;font-weight:600">دفع</span>',fm(c.amount),c.date||"—"]});
+  const unpaidRows=unpaid.map(u=>[u.name,'<span style="color:#ef4444;font-weight:600">لم يدفع</span>',fm(A),"—"]);
+  const tI=mc.reduce((s,c)=>s+c.amount,0);
+  const title=`تقرير ${MN[m-1]} ${y}`;
+  const sum=summaryBox("الوارد",fm(tI),"#ecfdf5")+summaryBox("دفعوا",mc.length,"#ecfdf5")+summaryBox("لم يدفعوا",unpaid.length,"#fef2f2");
+  oM(buildReportHTML(title,["العضو","الحالة","المبلغ","تاريخ الدفع"],[...paidRows,...unpaidRows],sum)+shareButtons(title));
+}
+function exportAnnual(y){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
+  const yc=CO.filter(c=>c.year===y),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===y);
+  const tI=yc.reduce((s,c)=>s+c.amount,0),tO=ye.reduce((s,e)=>s+e.amount,0);
+  const bd=[];for(let m=1;m<=12;m++){const mc=yc.filter(c=>c.month===m),me=ye.filter(e=>new Date(e.date).getMonth()+1===m);bd.push([MN[m-1],fm(mc.reduce((s,c)=>s+c.amount,0)),fm(me.reduce((s,e)=>s+e.amount,0)),mc.length+"/"+U.length])}
+  const title=`التقرير السنوي ${y}`;
+  const sum=summaryBox("الوارد",fm(tI),"#ecfdf5")+summaryBox("الصادر",fm(tO),"#fef2f2")+summaryBox("الصافي",fm(tI-tO),"#eef2ff");
+  oM(buildReportHTML(title,["الشهر","الوارد","الصادر","المساهمون"],bd,sum)+shareButtons(title));
+}
+function exportMembers(){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
+  const rows=U.map((u,i)=>[i+1+"",u.name,u.phone||"—",u.joinDate||"—",RN[u.role]||"عضو"]);
+  const sum=summaryBox("الأعضاء",U.length,"#eef2ff");
+  oM(buildReportHTML("قائمة الأعضاء",["#","الاسم","الهاتف","الانضمام","الدور"],rows,sum)+shareButtons("قائمة_الأعضاء"));
+}
+function exportExpenses(){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
+  const rows=EX.map(e=>[e.desc,e.ben||"—",fm(e.amount),e.date||"—",e.com||"—"]);
+  const t=EX.reduce((s,e)=>s+e.amount,0);
+  const sum=summaryBox("الإجمالي",fm(t)+" "+C,"#fef2f2")+summaryBox("العمليات",EX.length,"#eef2ff");
+  oM(buildReportHTML("تقرير المصروفات",["الوصف","المستفيد","المبلغ","التاريخ","اللجنة"],rows,sum)+shareButtons("تقرير_المصروفات"));
+}
+function exportGeneral(){
+  if(!can("export_share")){alert("ليس لديك صلاحية التصدير");return}
+  const bd=YEARS.filter(y=>CO.some(c=>c.year===y)||EX.some(e=>e.date&&new Date(e.date).getFullYear()===y)).map(y=>{
+    const yc=CO.filter(c=>c.year===y),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===y);
+    const tI=yc.reduce((s,c)=>s+c.amount,0),tO=ye.reduce((s,e)=>s+e.amount,0);
+    return[y+"",fm(tI),fm(tO),fm(tI-tO),yc.length+""]
+  });
+  const tI=CO.reduce((s,c)=>s+c.amount,0),tO=EX.reduce((s,e)=>s+e.amount,0);
+  const sum=summaryBox("إجمالي الوارد",fm(tI),"#ecfdf5")+summaryBox("إجمالي الصادر",fm(tO),"#fef2f2")+summaryBox("الرصيد",fm(tI-tO),"#eef2ff");
+  oM(buildReportHTML("التقرير العام الشامل",["السنة","الوارد","الصادر","الصافي","المساهمات"],bd,sum)+shareButtons("التقرير_العام"));
 }
 
 function pgD(){
@@ -556,7 +643,7 @@ function pgD(){
 function pgM(){
   return`<div class="mh"><h1>الأعضاء <span class="chip">${U.length}</span></h1>
   <div style="display:flex;gap:8px">${can("manage_mem")?'<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>':''}
-  <button class="btn bg" onclick="exportExcel(U.map((u,i)=>[i+1,u.name,u.phone||String.fromCharCode(8212),u.joinDate||String.fromCharCode(8212),RN[u.role]||String.fromCharCode(39099)]),['#','الاسم','الهاتف','الانضمام','الدور'],'الأعضاء')">📥 تصدير</button></div></div>
+  ${can("export_share")?'<button class="btn bg" onclick="exportMembers()">📥 تصدير</button>':''}</div></div>
   ${U.length?`<div class="card"><div class="tw"><table>
   <thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>الانضمام</th><th>الدور</th><th>الحالة</th>${can("manage_mem")?'<th>إجراءات</th>':''}</tr></thead>
   <tbody>${U.map((u,i)=>{const ar=getArr(u.id);return`<tr><td>${i+1}</td><td style="font-weight:600">${u.name}</td><td style="direction:ltr;text-align:right">${u.phone||"—"}</td>
@@ -608,7 +695,7 @@ function pgC(){
     <select id="cY" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${ys.map(yr=>`<option value="${yr}" ${yr===y?"selected":""}>${yr}</option>`).join("")}</select>
     <select id="cM" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)"><option value="0">كل الشهور</option>${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select>
     ${can("add_con")?`<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>`:""}
-    <button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير</button>
+    ${can("export_share")?`<button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير</button>`:''}
   </div></div>
   <div class="alert al-w">المساهمة الشهرية: <strong>${fm(A)} ${C}</strong> — تُستحق يوم 1 من كل شهر</div>
   <div id="ct"></div>`;
@@ -654,7 +741,7 @@ function dCo(id){if(confirm("حذف هذه المساهمة؟")){CO=CO.filter(c=
 function pgE(){
   const sorted=[...EX].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   return`<div class="mh"><h1>المصروفات</h1><div style="display:flex;gap:8px">${can("add_exp")?'<button class="btn bp" onclick="oAE()">+ تسجيل مصروف</button>':''}
-  <button class="btn bg" onclick="exportExcel(EX.map(e=>[e.desc,e.ben||String.fromCharCode(8212),e.amount,e.date||String.fromCharCode(8212),e.com||String.fromCharCode(8212)]),['الوصف','المستفيد','المبلغ','التاريخ','اللجنة'],'المصروفات')">📥 تصدير</button></div></div>
+  ${can("export_share")?'<button class="btn bg" onclick="exportExpenses()">📥 تصدير</button>':''}</div></div>
   <div class="sg"><div class="sc d"><span class="sl">إجمالي المصروفات</span><span class="sv d">${fm(tEx())} ${C}</span></div>
   <div class="sc"><span class="sl">عدد العمليات</span><span class="sv">${EX.length}</span></div></div>
   ${sorted.length?`<div class="card"><div class="tw"><table><thead><tr><th>الوصف</th><th>المستفيد</th><th>المبلغ</th><th>التاريخ</th><th>اللجنة</th>${can("add_exp")?'<th></th>':''}</tr></thead>
@@ -793,20 +880,53 @@ function sMtC(e,mid){e.preventDefault();const mt=MT.find(x=>x.id===mid);if(!mt)r
 function tMtS(mid){const mt=MT.find(x=>x.id===mid);if(!mt)return;mt.status=mt.status==="upcoming"?"active":mt.status==="active"?"done":"upcoming";pa();go("mtg")}
 function dMt(id){if(confirm("حذف؟")){MT=MT.filter(m=>m.id!==id);pa();go("mtg")}}
 
+function pgAcc(){
+  if(!cu)return denied();
+  const u=U.find(x=>x.id===cu.id);if(!u)return'<div class="card empty">لم يتم العثور على حسابك</div>';
+  const arr=getArr(u.id);const totalArr=arr.length*A;
+  const paid=CO.filter(c=>c.memberId===u.id);const totalPaid=paid.reduce((s,c)=>s+c.amount,0);
+  const{y}=nw();const yPaid=paid.filter(c=>c.year===y);
+  return`<div class="mh"><h1>حسابي</h1><span class="chip">${u.name}</span></div>
+  <div class="sg">
+    <div class="sc ${arr.length===0?"s":"d"}"><span class="sl">الحالة</span><span class="sv ${arr.length===0?"s":"d"}">${arr.length===0?"✓ منتظم":"⚠ متأخر"}</span></div>
+    <div class="sc a"><span class="sl">إجمالي مساهماتي</span><span class="sv a">${fm(totalPaid)} ${C}</span></div>
+    <div class="sc"><span class="sl">مساهمات ${y}</span><span class="sv">${yPaid.length}/12</span></div>
+    <div class="sc ${arr.length>0?"d":""}"><span class="sl">المتأخرات</span><span class="sv ${arr.length>0?"d":""}">${arr.length>0?fm(totalArr)+" "+C:"لا يوجد"}</span></div>
+  </div>
+  ${arr.length>0?`<div class="card" style="border-right:4px solid var(--danger)"><h3 style="font-size:15px;font-weight:700;color:var(--danger);margin-bottom:10px">الأشهر المتأخرة (${arr.length})</h3>
+  <div class="tw"><table><thead><tr><th>الشهر</th><th>السنة</th><th>المبلغ</th></tr></thead>
+  <tbody>${arr.map(a=>`<tr><td>${MN[a.month-1]}</td><td>${a.year}</td><td>${fm(A)} ${C}</td></tr>`).join("")}</tbody></table></div></div>`:""}
+  <div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:10px">سجل مساهماتي</h3>
+  ${paid.length?`<div class="tw"><table><thead><tr><th>الشهر</th><th>السنة</th><th>المبلغ</th><th>تاريخ الدفع</th></tr></thead>
+  <tbody>${[...paid].sort((a,b)=>b.year-a.year||b.month-a.month).slice(0,24).map(c=>`<tr><td>${MN[c.month-1]}</td><td>${c.year}</td><td>${fm(c.amount)}</td><td>${c.date||"—"}</td></tr>`).join("")}</tbody></table></div>`
+  :'<div class="empty">لا توجد مساهمات مسجلة</div>'}</div>
+  <div class="card"><h3 style="font-size:14px;font-weight:600;margin-bottom:8px">معلومات الحساب</h3>
+  <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px">
+    <span style="color:var(--text-sec)">الاسم:</span><span style="font-weight:600">${u.name}</span>
+    <span style="color:var(--text-sec)">اسم المستخدم:</span><span>${u.username}</span>
+    <span style="color:var(--text-sec)">الهاتف:</span><span>${u.phone||"—"}</span>
+    <span style="color:var(--text-sec)">تاريخ الانضمام:</span><span>${u.joinDate||"—"}</span>
+    <span style="color:var(--text-sec)">الدور:</span><span class="badge b-a">${RN[u.role]||"عضو"}</span>
+  </div></div>`;
+}
+
 function pgR(){
   if(!can("view_rpt"))return denied();
-  return`<div class="mh"><h1>التقارير</h1></div>
+  const{y}=nw();
+  return`<div class="mh"><h1>التقارير</h1>
+  <select id="rptYear" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${YEARS.map(yr=>`<option value="${yr}" ${yr===y?"selected":""}>${yr}</option>`).join("")}</select></div>
   <div class="rpt-grid">
-    <div class="rpt-card" onclick="rArr()"><h3>تقرير المتأخرات</h3><p>جميع الأعضاء المتأخرين</p></div>
-    <div class="rpt-card" onclick="rMon()"><h3>التقرير الشهري</h3><p>ملخص شهر محدد</p></div>
-    <div class="rpt-card" onclick="rAnn()"><h3>التقرير السنوي</h3><p>ملخص شامل للسنة</p></div>
+    <div class="rpt-card" onclick="rArr()"><h3>📋 تقرير المتأخرات</h3><p>جميع الأعضاء المتأخرين</p></div>
+    <div class="rpt-card" onclick="rMon()"><h3>📅 التقرير الشهري</h3><p>ملخص شهر محدد</p></div>
+    <div class="rpt-card" onclick="rAnn()"><h3>📊 التقرير السنوي</h3><p>ملخص شامل للسنة المختارة</p></div>
+    <div class="rpt-card" onclick="rGen()"><h3>📈 التقرير العام</h3><p>ملخص شامل لجميع السنوات</p></div>
   </div><div id="rpt"></div>`;
 }
 function rArr(){
   const rows=U.map(u=>{const a=getArr(u.id);return{u,a,t:a.length*A}}).filter(r=>r.a.length>0).sort((a,b)=>b.a.length-a.a.length);
   const gt=rows.reduce((s,r)=>s+r.t,0);
   Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير المتأخرات</h3>
-  <button class="btn bg bsm" onclick="exportArrears()">📥 تصدير</button></div>
+  ${can("export_share")?'<button class="btn bg bsm" onclick="exportArrears()">📥 تصدير كصورة</button>':''}</div>
   ${rows.length?`<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
   <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th></tr></thead>
   <tbody>${rows.map(r=>`<tr><td style="font-weight:600">${r.u.name}</td><td><span class="badge b-d">${r.a.length}</span></td>
@@ -814,9 +934,9 @@ function rArr(){
   :'<div class="empty" style="color:var(--success)">لا توجد متأخرات</div>'}</div>`;
 }
 function rMon(){
-  const{y,m}=nw();
+  const{y,m}=nw();const sy=Q("#rptYear")?+Q("#rptYear").value:y;
   oM(`<h2>اختر الشهر</h2><form onsubmit="gMon(event)">
-  <div class="fg"><label>السنة</label><input id="ry" type="number" value="${y}"></div>
+  <div class="fg"><label>السنة</label><input id="ry" type="number" value="${sy}"></div>
   <div class="fg"><label>الشهر</label><select id="rm">${MN.map((mn,i)=>`<option value="${i+1}" ${i+1===m?"selected":""}>${mn}</option>`).join("")}</select></div>
   <div class="fa"><button type="submit" class="btn bp">عرض</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
@@ -826,7 +946,7 @@ function gMon(e){
   const tI=mc.reduce((s,c)=>s+c.amount,0),tO=me.reduce((s,e)=>s+e.amount,0);
   const paid=mc.map(c=>c.memberId),unpaid=U.filter(u=>!paid.includes(u.id));
   Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير ${MN[m-1]} ${y}</h3>
-  <button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير</button></div>
+  ${can("export_share")?`<button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير كصورة</button>`:''}</div>
   <div class="sg">
     <div class="sc s"><span class="sl">الوارد</span><span class="sv s">${fm(tI)}</span></div>
     <div class="sc d"><span class="sl">الصادر</span><span class="sv d">${fm(tO)}</span></div>
@@ -841,10 +961,12 @@ function gMon(e){
   </div></div>`;
 }
 function rAnn(){
-  const{y}=nw();const yc=CO.filter(c=>c.year===y),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===y);
+  const sy=Q("#rptYear")?+Q("#rptYear").value:nw().y;
+  const yc=CO.filter(c=>c.year===sy),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===sy);
   const tI=yc.reduce((s,c)=>s+c.amount,0),tO=ye.reduce((s,e)=>s+e.amount,0);
   const bd=[];for(let m=1;m<=12;m++){const mc=yc.filter(c=>c.month===m),me=ye.filter(e=>new Date(e.date).getMonth()+1===m);bd.push({mo:MN[m-1],ci:mc.reduce((s,c)=>s+c.amount,0),co:me.reduce((s,e)=>s+e.amount,0),pc:mc.length})}
-  Q("#rpt").innerHTML=`<div class="card"><h3 style="font-size:15px;font-weight:700;margin-bottom:14px">التقرير السنوي ${y}</h3>
+  Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير السنوي ${sy}</h3>
+  ${can("export_share")?`<button class="btn bg bsm" onclick="exportAnnual(${sy})">📥 تصدير كصورة</button>`:''}</div>
   <div class="sg">
     <div class="sc s"><span class="sl">إجمالي الوارد</span><span class="sv s">${fm(tI)}</span></div>
     <div class="sc d"><span class="sl">إجمالي الصادر</span><span class="sv d">${fm(tO)}</span></div>
@@ -853,6 +975,22 @@ function rAnn(){
   </div>
   <div class="tw"><table><thead><tr><th>الشهر</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمون</th></tr></thead>
   <tbody>${bd.map(b=>`<tr><td style="font-weight:600">${b.mo}</td><td style="color:var(--success)">${fm(b.ci)}</td><td style="color:var(--danger)">${fm(b.co)}</td><td>${fm(b.ci-b.co)}</td><td>${b.pc}/${U.length}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function rGen(){
+  const tI=CO.reduce((s,c)=>s+c.amount,0),tO=EX.reduce((s,e)=>s+e.amount,0);
+  const yd=YEARS.filter(y=>CO.some(c=>c.year===y)||EX.some(e=>e.date&&new Date(e.date).getFullYear()===y));
+  Q("#rpt").innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير العام الشامل</h3>
+  ${can("export_share")?'<button class="btn bg bsm" onclick="exportGeneral()">📥 تصدير كصورة</button>':''}</div>
+  <div class="sg">
+    <div class="sc s"><span class="sl">إجمالي الوارد</span><span class="sv s">${fm(tI)}</span></div>
+    <div class="sc d"><span class="sl">إجمالي الصادر</span><span class="sv d">${fm(tO)}</span></div>
+    <div class="sc a"><span class="sl">الرصيد</span><span class="sv a">${fm(tI-tO)}</span></div>
+    <div class="sc"><span class="sl">السنوات</span><span class="sv">${yd.length}</span></div>
+  </div>
+  ${yd.length?`<div class="tw"><table><thead><tr><th>السنة</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمات</th></tr></thead>
+  <tbody>${yd.map(y=>{const yc=CO.filter(c=>c.year===y),ye=EX.filter(e=>e.date&&new Date(e.date).getFullYear()===y);const yi=yc.reduce((s,c)=>s+c.amount,0),yo=ye.reduce((s,e)=>s+e.amount,0);
+  return`<tr><td style="font-weight:600">${y}</td><td style="color:var(--success)">${fm(yi)}</td><td style="color:var(--danger)">${fm(yo)}</td><td>${fm(yi-yo)}</td><td>${yc.length}</td></tr>`}).join("")}</tbody></table></div>`
+  :'<div class="empty">لا توجد بيانات</div>'}</div>`;
 }
 
 function pgU(){
