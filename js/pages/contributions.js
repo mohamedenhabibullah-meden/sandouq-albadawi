@@ -1,0 +1,81 @@
+"use strict";
+function pgC() {
+  const { y, m } = nw(); const ys = [...YEARS].sort((a, b) => b - a);
+  return `<div class="mh"><h1>المساهمات</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <select id="cY" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${ys.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select>
+    <select id="cM" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)"><option value="0">كل الشهور</option>${MN.map((mn, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${mn}</option>`).join("")}</select>
+    ${can("add_con") ? `<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>` : ""}
+    ${can("export_share") ? `<button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير</button>` : ''}
+  </div></div>
+  <div class="alert al-w">المساهمة الشهرية: <strong>${fm(A)} ${C}</strong> — تُستحق يوم 1 من كل شهر</div>
+  <div id="ct"></div>`;
+}
+function fCon() {
+  const y = +Q("#cY").value, m = +Q("#cM").value; let f = CO.filter(c => c.year === y); if (m > 0) f = f.filter(c => c.month === m); f.sort((a, b) => b.month - a.month);
+  const t = f.reduce((s, c) => s + c.amount, 0);
+  Q("#ct").innerHTML = `<div class="sg"><div class="sc a"><span class="sl">إجمالي الفترة</span><span class="sv a">${fm(t)} ${C}</span></div>
+  <div class="sc"><span class="sl">عدد المساهمات</span><span class="sv">${f.length}</span></div></div>
+  ${f.length ? `<div class="card"><div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th><th>تاريخ الدفع</th>${can("add_con") ? '<th></th>' : ''}</tr></thead>
+  <tbody>${f.map(c => { const u = U.find(x => x.id === c.memberId); return `<tr><td>${esc(u ? u.name : "—")}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td><td>${esc(c.date || "—")}</td>${can("add_con") ? `<td><button class="btn bg bsm" style="color:var(--danger)" onclick="dCo('${c.id}')">حذف</button></td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لا توجد مساهمات</div>'}`;
+}
+function oAC() {
+  const members = activeMembers();
+  if (!can("add_con") || !members.length) { if (!members.length) alert("أضف أعضاء فعّالين أولاً"); return; }
+  const { y } = nw();
+  oM(`<h2>تسجيل مساهمة</h2><form onsubmit="sCo(event)">
+  <div class="fg"><label>العضو *</label><select id="cm" onchange="updMonthGrid('single')">${members.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select></div>
+  <div class="fg"><label>السنة</label><select id="cy" onchange="updMonthGrid('single')">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
+  <div class="fg"><label>اختر الأشهر</label><div id="sMonths" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"></div></div>
+  <div class="fg"><label>المبلغ لكل شهر</label><input id="ca" type="number" value="${A}"></div>
+  <div class="fg"><label>تاريخ الدفع</label><input id="cd" type="date" value="${td()}"></div>
+  <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+  setTimeout(() => updMonthGrid('single'), 30);
+}
+function updMonthGrid(mode) {
+  const mid = mode === 'single' ? Q("#cm").value : null;
+  const y = +(mode === 'single' ? Q("#cy") : Q("#bkY")).value;
+  const cont = Q(mode === 'single' ? "#sMonths" : "#bkMonths"); if (!cont) return;
+  cont.innerHTML = MN.map((mn, i) => {
+    const m = i + 1; const paid = mode === 'single' ? (mid && gc(mid, y, m)) : false;
+    return `<label style="display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px;cursor:${paid ? "not-allowed" : "pointer"};opacity:${paid ? 0.5 : 1};background:var(--bg-card)">
+    <input type="checkbox" name="${mode === 'single' ? 'sMo' : 'bkMo'}" value="${m}" ${paid ? "disabled" : ""} style="width:16px;height:16px;accent-color:var(--accent)"> ${mn}</label>`;
+  }).join("");
+}
+function sCo(e) {
+  e.preventDefault(); const mid = Q("#cm").value, y = +Q("#cy").value, a = +Q("#ca").value; if (!mid || !a) return;
+  const months = [...document.querySelectorAll('input[name="sMo"]:checked')].map(cb => +cb.value);
+  if (!months.length) { alert("اختر شهراً واحداً على الأقل"); return; }
+  const dupes = months.filter(m => gc(mid, y, m));
+  if (dupes.length) { if (!confirm(`${dupes.length} شهر(أشهر) مسجلة مسبقاً. هل تريد إضافتها مجدداً؟`)) return; }
+  const d = Q("#cd").value; months.forEach(m => { CO.push({ id: gid(), memberId: mid, year: y, month: m, amount: a, date: d, by: cu.id }); });
+  pa(); cM(); go("con"); setTimeout(fCon, 50);
+}
+function oBulk() {
+  if (!can("add_con")) return; const { y } = nw();
+  oM(`<h2>تسجيل جماعي</h2><p style="font-size:13px;color:var(--text-sec);margin-bottom:12px">اختر السنة والأشهر ثم الأعضاء الذين دفعوا</p>
+  <form onsubmit="sBulk(event)">
+  <div class="fg"><label>السنة</label><select id="bkY" onchange="updBulkView()">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
+  <div class="fg"><label>اختر الأشهر</label><div id="bkMonths" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px"></div></div>
+  <div class="fg"><label>الأعضاء</label><div id="bkMembers"></div></div>
+  <div class="fa"><button type="submit" class="btn bp">تسجيل</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+  setTimeout(() => { updMonthGrid('bulk'); updBulkMembers(); }, 30);
+}
+function updBulkView() { updMonthGrid('bulk'); updBulkMembers(); }
+function updBulkMembers() {
+  const cont = Q("#bkMembers"); if (!cont) return;
+  const members = activeMembers();
+  cont.innerHTML = members.map(u => `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:14px;cursor:pointer"><input type="checkbox" name="bk" value="${u.id}" style="width:18px;height:18px;accent-color:var(--accent)"> ${esc(u.name)}</label>`).join("") || '<div class="empty">لا يوجد أعضاء فعّالون</div>';
+}
+function sBulk(e) {
+  e.preventDefault(); const y = +Q("#bkY").value, d = td();
+  const months = [...document.querySelectorAll('input[name="bkMo"]:checked')].map(cb => +cb.value);
+  const members = [...document.querySelectorAll('input[name="bk"]:checked')].map(cb => cb.value);
+  if (!months.length) { alert("اختر شهراً واحداً على الأقل"); return; }
+  if (!members.length) { alert("اختر عضواً واحداً على الأقل"); return; }
+  let added = 0;
+  members.forEach(mid => { months.forEach(m => { if (!gc(mid, y, m)) { CO.push({ id: gid(), memberId: mid, year: y, month: m, amount: A, date: d, by: cu.id }); added++; } }); });
+  if (added === 0) alert("جميع المساهمات المحددة مسجلة مسبقاً");
+  pa(); cM(); go("con"); setTimeout(fCon, 50);
+}
+function dCo(id) { if (confirm("حذف هذه المساهمة؟")) { CO = CO.filter(c => c.id !== id); pa(); fCon(); } }
