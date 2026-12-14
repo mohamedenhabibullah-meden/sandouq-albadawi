@@ -24,6 +24,7 @@ function rEm(em) {
   <tbody>${em.don.map(d => { const u = U.find(x => x.id === d.mid); return `<tr><td>${esc(u ? u.name : (d.name || "—"))}</td><td>${fm(d.amount)}</td><td>${esc(d.date || "—")}</td></tr>`; }).join("")}</tbody></table></div></div>` : ""}
   ${can("manage_emg") ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
   <button class="btn bp bsm" onclick="oADn('${em.id}')">+ مساهمة</button>
+  <button class="btn bg bsm" onclick="oEEm('${em.id}')">تعديل</button>
   ${em.status === "active" ? `<button class="btn bs bsm" onclick="clEm('${em.id}')">إغلاق</button>` : ""}
   <button class="btn bg bsm" style="color:var(--danger)" onclick="dlEm('${em.id}')">حذف</button></div>` : ""}</div>`;
 }
@@ -37,6 +38,23 @@ function oAEm() {
   <div class="fa"><button type="submit" class="btn bd">إنشاء</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
 function sEm(e) { e.preventDefault(); EM.push({ id: gid(), title: Q("#emt").value.trim(), desc: Q("#emd").value.trim(), ben: Q("#emb").value.trim(), target: +Q("#ema").value || 0, date: Q("#emdt").value, status: "active", don: [], by: cu.id }); pa(); cM(); go("emg"); }
+function oEEm(id) {
+  if (!can("manage_emg")) return; const em = EM.find(x => x.id === id); if (!em) return;
+  oM(`<h2>تعديل الحالة المستعجلة</h2><form onsubmit="uEm(event,'${id}')">
+  <div class="fg"><label>العنوان *</label><input id="emt" required value="${esc(em.title)}"></div>
+  <div class="fg"><label>الوصف</label><textarea id="emd" rows="2">${esc(em.desc || "")}</textarea></div>
+  <div class="fg"><label>المستفيد</label><input id="emb" value="${esc(em.ben || "")}"></div>
+  <div class="fg"><label>المبلغ المطلوب</label><input id="ema" type="number" min="0" value="${em.target || 0}"></div>
+  <div class="fg"><label>التاريخ</label><input id="emdt" type="date" value="${esc(em.date || "")}"></div>
+  <div class="fg"><label>الحالة</label><select id="ems"><option value="active" ${em.status === "active" ? "selected" : ""}>نشطة</option><option value="closed" ${em.status === "closed" ? "selected" : ""}>مغلقة</option></select></div>
+  <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function uEm(e, id) {
+  e.preventDefault(); const em = EM.find(x => x.id === id); if (!em) return;
+  em.title = Q("#emt").value.trim(); em.desc = Q("#emd").value.trim(); em.ben = Q("#emb").value.trim();
+  em.target = +Q("#ema").value || 0; em.date = Q("#emdt").value; em.status = Q("#ems").value;
+  pa(); cM(); go("emg");
+}
 function oADn(eid) {
   const members = activeMembers();
   oM(`<h2>إضافة مساهمة</h2><form onsubmit="sDn(event,'${eid}')">

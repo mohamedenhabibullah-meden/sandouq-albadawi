@@ -4,7 +4,7 @@
 let cp = "dash";
 function go(p) {
   cp = p; document.querySelectorAll(".ni").forEach(el => el.classList.toggle("active", el.dataset.p === p));
-  const pg = { dash: pgD, mem: pgM, con: pgC, exp: pgE, com: pgCm, emg: pgEm, mtg: pgMt, acc: pgAcc, rpt: pgR, usr: pgU };
+  const pg = { dash: pgD, mem: pgM, con: pgC, exp: pgE, com: pgCm, emg: pgEm, mtg: pgMt, acc: pgAcc, stmt: pgStmt, rpt: pgR, usr: pgU };
   const mc = Q("#mc");
   try {
     const html = (pg[p] || pgD)();
@@ -20,7 +20,7 @@ function go(p) {
   if (innerWidth < 769) tSb(false);
 }
 function tSb(f) { const sb = Q("#sb"), ov = Q("#ov"); const o = typeof f === "boolean" ? f : !sb.classList.contains("open"); sb.classList.toggle("open", o); ov.classList.toggle("show", o); }
-function oM(h) { Q("#mdb").innerHTML = h; Q("#mdl").hidden = false; }
+function oM(h) { const b = Q("#mdb"); b.innerHTML = h; b.classList.toggle("wide", !!b.querySelector("#rptCapture")); Q("#mdl").hidden = false; }
 function cM() { Q("#mdl").hidden = true; }
 
 function initModalClose() {

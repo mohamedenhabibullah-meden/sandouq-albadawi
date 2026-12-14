@@ -2,16 +2,16 @@
 /* بناء وتصدير التقارير (كصورة / واتساب) */
 
 function buildReportHTML(title, headers, rows, summary) {
-  let h = `<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;min-width:600px;max-width:800px">
+  let h = `<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;width:760px;box-sizing:border-box;letter-spacing:0">
   <div style="text-align:center;margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid #6366f1">
     <h2 style="color:#6366f1;margin:0 0 4px;font-size:20px">صندوق أسرة البدوي</h2>
     <h3 style="color:#374151;margin:0;font-size:16px">${esc(title)}</h3>
     <p style="color:#6b7280;font-size:11px;margin:4px 0 0">${td()}</p>
   </div>`;
   if (summary) h += `<div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">${summary}</div>`;
-  h += `<table style="width:100%;border-collapse:collapse;font-size:13px">
-  <thead><tr>${headers.map(hd => `<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600">${esc(hd)}</th>`).join("")}</tr></thead>
-  <tbody>${rows.map((r, i) => `<tr style="background:${i % 2 === 0 ? "#f9fafb" : "#fff"}">${r.map(c => `<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  h += `<table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:auto;letter-spacing:0">
+  <thead><tr>${headers.map(hd => `<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600;letter-spacing:0;text-transform:none;white-space:normal;vertical-align:middle">${esc(hd)}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map((r, i) => `<tr style="background:${i % 2 === 0 ? "#f9fafb" : "#fff"}">${r.map(c => `<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb;letter-spacing:0;white-space:normal;word-break:break-word;vertical-align:middle">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
   <div style="margin-top:14px;text-align:center;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:8px">تم إنشاء هذا التقرير بواسطة نظام صندوق أسرة البدوي</div></div>`;
   return h;
 }
@@ -22,16 +22,23 @@ async function captureAndShare(title) {
   if (!can("export_share")) { alert("ليس لديك صلاحية التصدير والمشاركة"); return; }
   const el = document.getElementById("rptCapture");
   if (!el) { alert("لا يوجد تقرير للتصدير"); return; }
+  let host = null;
   try {
     const btn = document.getElementById("shareActions"); if (btn) btn.style.display = "none";
-    const canvas = await html2canvas(el, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false });
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    /* نلتقط نسخة بعرض ثابت خارج الشاشة حتى لا يتأثر الناتج بعرض النافذة */
+    host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;width:760px;background:#fff";
+    const clone = el.cloneNode(true); clone.removeAttribute("id"); host.appendChild(clone); document.body.appendChild(host);
+    const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, width: 760, windowWidth: 800 });
     if (btn) btn.style.display = "";
+    host.remove(); host = null;
     canvas.toBlob(function (blob) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = title + ".png"; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     }, "image/png");
-  } catch (e) { alert("خطأ في التصدير: " + e.message); }
+  } catch (e) { if (host) host.remove(); const b = document.getElementById("shareActions"); if (b) b.style.display = ""; alert("خطأ في التصدير: " + e.message); }
 }
 
 function shareWhatsApp(title) {
@@ -107,4 +114,14 @@ function exportGeneral() {
   const tI = CO.reduce((s, c) => s + c.amount, 0), tO = EX.reduce((s, e) => s + e.amount, 0);
   const sum = summaryBox("إجمالي الوارد", fm(tI), "#ecfdf5") + summaryBox("إجمالي الصادر", fm(tO), "#fef2f2") + summaryBox("الرصيد", fm(tI - tO), "#eef2ff");
   oM(buildReportHTML("التقرير العام الشامل", ["السنة", "الوارد", "الصادر", "الصافي", "المساهمات"], bd, sum) + shareButtons("التقرير_العام"));
+}
+
+function exportStatement() {
+  if (!can("view_stmt") || !can("export_share")) { alert("ليس لديك صلاحية التصدير"); return; }
+  const u = U.find(x => x.id === stmtUid); if (!u) return;
+  const rows = stmtRows(u, stmtYear), paid = rows.filter(r => r.st === "paid"), unpaid = rows.filter(r => r.st === "unpaid");
+  const data = rows.map(r => [r.name, `<span style="color:${STMT_CLR[r.st]};font-weight:600">${STMT_LBL[r.st]}</span>`, r.st === "paid" || r.st === "unpaid" ? fm(r.amount) : "—", esc(r.date)]);
+  const sum = summaryBox("المدفوع", fm(paid.reduce((s, r) => s + r.amount, 0)) + " " + C, "#ecfdf5") + summaryBox("أشهر مدفوعة", paid.length + "/12", "#eef2ff") + summaryBox("المتأخر", fm(unpaid.length * A) + " " + C, "#fef2f2");
+  const title = `كشف حساب ${u.name} ${stmtYear}`;
+  oM(buildReportHTML(title, ["الشهر", "الحالة", "المبلغ", "تاريخ الدفع"], data, sum) + shareButtons(title.replace(/ /g, "_")));
 }
