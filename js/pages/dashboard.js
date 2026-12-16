@@ -1,20 +1,22 @@
 "use strict";
 function pgD() {
-  const { y, m } = nw(), b = bal(), tc = tCo(), te = tEx(), an = arrNow();
-  const mc = CO.filter(c => c.year === y && c.month === m);
+  const { y, m } = nw(), b = bal(), tc = tCo(), te = tEx();
+  const act = activeMembers(), pc = paidCount(y, m);
+  const rate = act.length ? Math.round(pc / act.length * 100) : 0;
+  const late = act.reduce((t, u) => t + getArr(u.id).filter(x => x.year === y).length, 0) * A;
   const ae = EM.filter(e => e.status === "active");
   const rc = [...CO].filter(c => c && c.memberId).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
   const re = [...EX].filter(e => e && e.desc !== undefined).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
   const connStatus = API_URL ? '<span class="badge b-s">متصل بـ Google Sheets</span>' : '<span class="badge b-w">وضع محلي</span>';
   return `<div class="mh"><h1>لوحة التحكم</h1><div style="display:flex;gap:8px;align-items:center"><span class="chip">${MN[m - 1]} ${y}</span>${connStatus}</div></div>
   ${ae.length ? `<div class="alert al-d"><strong>تنبيه:</strong> يوجد ${ae.length} حالة مستعجلة نشطة</div>` : ""}
-  <div class="sg">
-    <div class="sc a"><span class="sl">رصيد الصندوق</span><span class="sv a">${fm(b)} <small style="font-size:13px">${C}</small></span></div>
-    <div class="sc s"><span class="sl">إجمالي الوارد</span><span class="sv s">${fm(tc)}</span></div>
-    <div class="sc d"><span class="sl">إجمالي الصادر</span><span class="sv d">${fm(te)}</span></div>
-    <div class="sc"><span class="sl">الأعضاء</span><span class="sv">${activeMembers().length}</span></div>
-    <div class="sc"><span class="sl">مساهمات الشهر</span><span class="sv">${mc.length}/${activeMembers().length}</span></div>
-    <div class="sc ${an > 0 ? "d" : "s"}"><span class="sl">متأخرات الشهر</span><span class="sv ${an > 0 ? "d" : "s"}">${an}</span></div>
+  <div class="kp">
+    ${kpi("a", "💰", "رصيد الصندوق", fm(b), C)}
+    ${kpi("s", "⬇️", "إجمالي الوارد", fm(tc), C)}
+    ${kpi("d", "⬆️", "إجمالي الصادر", fm(te), C)}
+    ${kpi("n", "👥", "الأعضاء الفعّالون", String(act.length), "")}
+    ${kpi(rate >= 80 ? "s" : rate >= 50 ? "w" : "d", "📈", "تحصيل " + MN[m - 1], rate + "%", pc + "/" + act.length, rate)}
+    ${kpi(late > 0 ? "d" : "s", "⏰", "متأخرات " + y, fm(late), C, null, "go('rpt');setTimeout(rArr,60)")}
   </div>
   ${dashChart(y)}
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
@@ -32,7 +34,7 @@ function dashChart(y) {
   const inn = [], out = [];
   for (let m = 1; m <= 12; m++) {
     inn.push(CO.filter(c => c.year === y && c.month === m).reduce((s, c) => s + c.amount, 0));
-    out.push(EX.filter(e => e.date && new Date(e.date).getFullYear() === y && new Date(e.date).getMonth() + 1 === m).reduce((s, e) => s + e.amount, 0));
+    out.push(EX.filter(e => inYM(e.date, y, m)).reduce((s, e) => s + e.amount, 0));
   }
   const mx = Math.max(1, ...inn, ...out);
   const h = v => Math.max(v ? 3 : 0, Math.round(v / mx * 100));
@@ -42,4 +44,12 @@ function dashChart(y) {
   ${MN.map((mn, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end" title="${mn}: وارد ${fm(inn[i])} / صادر ${fm(out[i])}">
     <div style="display:flex;align-items:flex-end;gap:2px;width:100%;flex:1;justify-content:center"><div style="width:42%;height:${h(inn[i])}%;background:var(--success);border-radius:3px 3px 0 0"></div><div style="width:42%;height:${h(out[i])}%;background:var(--danger);border-radius:3px 3px 0 0"></div></div>
     <span style="font-size:10px;color:var(--text-sec)">${i + 1}</span></div>`).join("")}</div></div>`;
+}
+
+/* بطاقة مؤشر: أيقونة ملوّنة + عنوان + قيمة + سطر فرعي اختياري + شريط نسبة اختياري + رابط اختياري */
+function kpi(tone, icon, label, val, sub, pct, click) {
+  return `<div class="kc ${tone}"${click ? ` onclick="${click}" role="button" tabindex="0"` : ""}>
+    <div class="ki">${icon}</div>
+    <div class="kb"><div class="kl">${label}</div><div class="kv">${val}${sub ? ` <small>${sub}</small>` : ""}</div>
+    ${typeof pct === "number" ? `<div class="kbar"><i style="width:${Math.min(100, pct)}%"></i></div>` : ""}</div></div>`;
 }

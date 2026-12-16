@@ -84,9 +84,9 @@ function exportMonthly(y, m) {
 }
 function exportAnnual(y) {
   if (!can("export_share")) { alert("ليس لديك صلاحية التصدير"); return; }
-  const yc = CO.filter(c => c.year === y), ye = EX.filter(e => e.date && new Date(e.date).getFullYear() === y);
+  const yc = CO.filter(c => c.year === y), ye = EX.filter(e => inY(e.date, y));
   const tI = yc.reduce((s, c) => s + c.amount, 0), tO = ye.reduce((s, e) => s + e.amount, 0);
-  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => new Date(e.date).getMonth() + 1 === m); bd.push([MN[m - 1], fm(mc.reduce((s, c) => s + c.amount, 0)), fm(me.reduce((s, e) => s + e.amount, 0)), mc.length + "/" + activeMembers().length]); }
+  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => (ymd(e.date) || {}).m === m); bd.push([MN[m - 1], fm(mc.reduce((s, c) => s + c.amount, 0)), fm(me.reduce((s, e) => s + e.amount, 0)), mc.length + "/" + activeMembers().length]); }
   const title = `التقرير السنوي ${y}`;
   const sum = summaryBox("الوارد", fm(tI), "#ecfdf5") + summaryBox("الصادر", fm(tO), "#fef2f2") + summaryBox("الصافي", fm(tI - tO), "#eef2ff");
   oM(buildReportHTML(title, ["الشهر", "الوارد", "الصادر", "المساهمون"], bd, sum) + shareButtons(title));
@@ -106,8 +106,8 @@ function exportExpenses() {
 }
 function exportGeneral() {
   if (!can("export_share")) { alert("ليس لديك صلاحية التصدير"); return; }
-  const bd = YEARS.filter(y => CO.some(c => c.year === y) || EX.some(e => e.date && new Date(e.date).getFullYear() === y)).map(y => {
-    const yc = CO.filter(c => c.year === y), ye = EX.filter(e => e.date && new Date(e.date).getFullYear() === y);
+  const bd = YEARS.filter(y => CO.some(c => c.year === y) || EX.some(e => inY(e.date, y))).map(y => {
+    const yc = CO.filter(c => c.year === y), ye = EX.filter(e => inY(e.date, y));
     const tI = yc.reduce((s, c) => s + c.amount, 0), tO = ye.reduce((s, e) => s + e.amount, 0);
     return [y + "", fm(tI), fm(tO), fm(tI - tO), yc.length + ""];
   });

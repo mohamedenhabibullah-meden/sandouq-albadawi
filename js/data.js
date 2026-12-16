@@ -12,15 +12,17 @@ function activeMembers() { return U.filter(u => u.active !== false); }
 function getArr(uid) {
   try {
     const u = U.find(x => x.id === uid); if (!u) return [];
-    const jd = new Date(u.joinDate || "2026-01-01");
-    if (isNaN(jd.getTime())) return [];
-    const n = new Date(), arr = [];
-    let y = jd.getFullYear(), m = jd.getMonth() + 1, limit = 120;
-    while ((y < n.getFullYear() || (y === n.getFullYear() && m <= n.getMonth() + 1)) && limit-- > 0) {
+    const jd = ymd(u.joinDate || "2026-01-01");
+    if (!jd) return [];
+    const n = nw(), arr = [];
+    let y = jd.y, m = jd.m, limit = 600;
+    while ((y < n.y || (y === n.y && m <= n.m)) && limit-- > 0) {
       if (!gc(uid, y, m)) arr.push({ year: y, month: m });
       m++; if (m > 12) { m = 1; y++; }
     }
     return arr;
   } catch { return []; }
 }
+/* عدد الأعضاء الفعّالين الذين دفعوا في شهر ما (عضو واحد يُحسب مرة واحدة مهما تكررت مساهمته) */
+function paidCount(y, m) { return activeMembers().filter(u => gc(u.id, y, m)).length; }
 function arrNow() { const { y, m } = nw(); let c = 0; for (const u of activeMembers()) if (!gc(u.id, y, m)) c++; return c; }

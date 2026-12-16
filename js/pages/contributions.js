@@ -6,7 +6,7 @@ function pgC() {
     <select id="cY" onchange="fCon()" class="sel">${ys.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select>
     <select id="cM" onchange="fCon()" class="sel"><option value="0">كل الشهور</option>${MN.map((mn, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${mn}</option>`).join("")}</select>
     ${searchBox("#ct", "بحث عن عضو...")}
-    ${can("add_con") ? `<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>` : ""}
+    ${can("add_con") ? `<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button><button class="btn bg" style="color:var(--danger)" onclick="oDelMany()">🗑 حذف جماعي</button>` : ""}
     ${can("export_share") ? `<button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير</button>` : ''}
   </div></div>
   <div class="alert al-w">المساهمة الشهرية: <strong>${fm(A)} ${C}</strong> — تُستحق يوم 1 من كل شهر</div>
@@ -45,7 +45,7 @@ function updMonthGrid(mode) {
   }).join("");
 }
 function sCo(e) {
-  e.preventDefault(); const mid = Q("#cm").value, y = +Q("#cy").value, a = +Q("#ca").value; if (!mid || !a) return;
+  e.preventDefault(); const mid = Q("#cm").value, y = +Q("#cy").value, a = posNum(Q("#ca").value); if (!mid) return; if (!a) { alert("أدخل مبلغاً صحيحاً أكبر من صفر"); return; }
   const months = [...document.querySelectorAll('input[name="sMo"]:checked')].map(cb => +cb.value);
   if (!months.length) { alert("اختر شهراً واحداً على الأقل"); return; }
   const dupes = months.filter(m => gc(mid, y, m));
@@ -89,5 +89,42 @@ function oEC(id) {
   <div class="fg"><label>تاريخ الدفع</label><input id="ecd" type="date" value="${esc(c.date || "")}"></div>
   <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function uCo(e, id) { e.preventDefault(); const c = CO.find(x => x.id === id); if (!c) return; c.amount = +Q("#eca").value; c.date = Q("#ecd").value; stampEdit(c); pa(); cM(); fCon(); }
+function uCo(e, id) { e.preventDefault(); const c = CO.find(x => x.id === id); if (!c) return; const na = posNum(Q("#eca").value); if (!na) { alert("أدخل مبلغاً صحيحاً أكبر من صفر"); return; } c.amount = na; c.date = Q("#ecd").value; stampEdit(c); pa(); cM(); fCon(); }
 function dCo(id) { if (confirm("حذف هذه المساهمة؟")) { tomb(id); CO = CO.filter(c => c.id !== id); pa(); fCon(); } }
+
+/* حذف جماعي: سنة كاملة أو أشهر محددة، لكل الأعضاء أو لعضو واحد */
+function oDelMany() {
+  if (!can("add_con")) return;
+  const y = Q("#cY") ? +Q("#cY").value : nw().y;
+  oM(`<h2>حذف جماعي للمساهمات</h2>
+  <p style="font-size:13px;color:var(--text-sec);margin-bottom:12px">اختر السنة والأشهر (أو السنة كلها) والعضو، ثم تأكد من العدد قبل الحذف.</p>
+  <form onsubmit="sDelMany(event)">
+  <div class="fg"><label>السنة</label><select id="dmY" onchange="updDelMany()">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
+  <div class="fg"><label>العضو</label><select id="dmU" onchange="updDelMany()"><option value="">كل الأعضاء</option>${U.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select></div>
+  <div class="fg"><label>الأشهر</label>
+    <div style="display:flex;gap:8px;margin:6px 0"><button type="button" class="btn bg bsm" onclick="dmAll(true)">تحديد السنة كلها</button><button type="button" class="btn bg bsm" onclick="dmAll(false)">إلغاء التحديد</button></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">${MN.map((mn, i) => `<label style="display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:13px;cursor:pointer;background:var(--bg-card)"><input type="checkbox" name="dmMo" value="${i + 1}" onchange="updDelMany()" style="width:16px;height:16px;accent-color:var(--accent)"> ${mn}</label>`).join("")}</div></div>
+  <div id="dmInfo" class="alert al-w" style="margin-top:10px"></div>
+  <div class="fa"><button type="submit" id="dmBtn" class="btn bp" style="background:var(--danger)">حذف</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+  setTimeout(updDelMany, 30);
+}
+function dmSel() {
+  const y = +Q("#dmY").value, uid = Q("#dmU").value;
+  const ms = [...document.querySelectorAll('input[name="dmMo"]:checked')].map(cb => +cb.value);
+  return { y, uid, ms, hit: CO.filter(c => c.year === y && ms.includes(c.month) && (!uid || c.memberId === uid)) };
+}
+function dmAll(on) { document.querySelectorAll('input[name="dmMo"]').forEach(cb => cb.checked = on); updDelMany(); }
+function updDelMany() {
+  if (!Q("#dmInfo")) return; const { ms, hit } = dmSel();
+  const t = hit.reduce((s, c) => s + c.amount, 0);
+  Q("#dmInfo").innerHTML = ms.length ? `سيُحذف <strong>${hit.length}</strong> مساهمة بإجمالي <strong>${fm(t)} ${C}</strong>` : "لم تُحدَّد أشهر بعد";
+  Q("#dmBtn").disabled = !hit.length;
+}
+function sDelMany(e) {
+  e.preventDefault(); const { y, ms, hit } = dmSel();
+  if (!hit.length) return;
+  const all = ms.length === 12 ? `سنة ${y} كاملة` : `${ms.length} شهر(أشهر) من ${y}`;
+  if (!confirm(`حذف ${hit.length} مساهمة (${all}) نهائياً؟ لا يمكن التراجع.`)) return;
+  const ids = new Set(hit.map(c => c.id)); ids.forEach(id => tomb(id));
+  CO = CO.filter(c => !ids.has(c.id)); pa(); cM(); fCon(); toast(`تم حذف ${hit.length} مساهمة`);
+}

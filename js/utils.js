@@ -4,7 +4,15 @@
 function gid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function fm(n) { return Number(n).toLocaleString("fr-FR"); }
 function nw() { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; }
-function td() { return new Date().toISOString().slice(0, 10); }
+function td() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+/* قراءة السنة/الشهر من نص تاريخ YYYY-MM-DD بلا تحويل منطقة زمنية (new Date تُزيح الشهر في بعض المناطق) */
+function ymd(s) { const m = /^(\d{4})-(\d{2})/.exec(String(s || "")); return m ? { y: +m[1], m: +m[2] } : null; }
+function inY(s, y) { const d = ymd(s); return !!d && d.y === y; }
+function inYM(s, y, m) { const d = ymd(s); return !!d && d.y === y && d.m === m; }
+/* عدد صحيح موجب أو 0 إن كانت القيمة غير صالحة */
+/* يحوّل amount النصي ("1000") إلى رقم؛ غير الصالح يبقى كما هو فيُستبعد */
+function numAmt(o) { if (o && typeof o.amount === "string" && o.amount.trim() !== "" && Number.isFinite(Number(o.amount))) o.amount = Number(o.amount); return o; }
+function posNum(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; }
 function Q(s) { return document.querySelector(s); }
 function safeArr(v) { return Array.isArray(v) ? v : []; }
 

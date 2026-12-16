@@ -17,14 +17,15 @@ function oAE(id) {
   <div class="fg"><label>الوصف *</label><input id="ed" required value="${esc(v.desc)}"></div>
   <div class="fg"><label>المستفيد</label><input id="eb" value="${esc(v.ben || "")}"></div>
   <div class="fg"><label>المبلغ *</label><input id="ea" type="number" required min="1" value="${v.amount}"></div>
-  <div class="fg"><label>التاريخ</label><input id="edt" type="date" value="${esc(v.date || "")}"></div>
+  <div class="fg"><label>التاريخ</label><input id="edt" type="date" required value="${esc(v.date || td())}"></div>
   <div class="fg"><label>اللجنة</label><select id="ec">${["لجنة التنفيذ", "لجنة معرفة الأحوال", "اللجنة الخارجية"].map(c => `<option value="${c}" ${v.com === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
   <div class="fg"><label>ملاحظات</label><textarea id="en" rows="2">${esc(v.notes || "")}</textarea></div>
   <div class="fa"><button type="submit" class="btn bp">${x ? "تحديث" : "حفظ"}</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
 function sEx(e, id) {
   e.preventDefault();
-  const d = { desc: Q("#ed").value.trim(), ben: Q("#eb").value.trim(), amount: +Q("#ea").value, date: Q("#edt").value, com: Q("#ec").value, notes: Q("#en").value.trim() };
+  const d = { desc: Q("#ed").value.trim(), ben: Q("#eb").value.trim(), amount: posNum(Q("#ea").value), date: Q("#edt").value || td(), com: Q("#ec").value, notes: Q("#en").value.trim() };
+  if (!d.amount) { alert("أدخل مبلغاً صحيحاً أكبر من صفر"); return; }
   if (id) { const x = EX.find(t => t.id === id); if (!x) return; Object.assign(x, d); stampEdit(x); }
   else EX.push({ id: gid(), ...d, by: cu.id });
   pa(); cM(); go("exp");

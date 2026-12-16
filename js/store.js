@@ -26,10 +26,10 @@ async function loadFromSheets() {
     const fixRow = o => { if (!o || typeof o !== "object") return o; for (const k of ["date", "joinDate"]) if (k in o) o[k] = nd(o[k]); for (const k of ["password", "username", "phone", "id", "memberId"]) if (k in o && o[k] !== "" && o[k] != null) o[k] = String(o[k]); return o; };
     for (const k of Object.keys(d)) if (Array.isArray(d[k])) d[k].forEach(fixRow);
     U = notTomb(d.users).map(fixUser).filter(Boolean);
-    CO = notTomb(d.contribs).filter(c => c && c.memberId && typeof c.amount === "number");
+    CO = notTomb(d.contribs).map(numAmt).filter(c => c && c.memberId && typeof c.amount === "number");
     CM = notTomb(d.committees).filter(c => c && c.id && c.name);
     CM.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
-    EX = notTomb(d.expenses).filter(e => e && typeof e.amount === "number");
+    EX = notTomb(d.expenses).map(numAmt).filter(e => e && typeof e.amount === "number");
     EM = notTomb(d.emergencies).filter(e => e && e.id);
     EM.forEach(e => { if (!Array.isArray(e.don)) e.don = []; });
     MT = notTomb(d.meetings).filter(m => m && m.id);
@@ -101,10 +101,10 @@ async function initApp() {
     let u = ld("users", null), co = ld("contribs", null), cm = ld("committees", null);
     if (Array.isArray(u) && u.length && u.some(validUser)) {
       U = u.map(fixUser).filter(Boolean);
-      CO = safeArr(co).filter(c => c && c.memberId && typeof c.amount === "number");
+      CO = safeArr(co).map(numAmt).filter(c => c && c.memberId && typeof c.amount === "number");
       CM = safeArr(cm).filter(c => c && c.id && c.name);
       CM.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
-      EX = safeArr(ld("expenses", [])).filter(e => e && typeof e.amount === "number");
+      EX = safeArr(ld("expenses", [])).map(numAmt).filter(e => e && typeof e.amount === "number");
       EM = safeArr(ld("emergencies", [])).filter(e => e && e.id);
       MT = safeArr(ld("meetings", [])).filter(m => m && m.id);
     } else {

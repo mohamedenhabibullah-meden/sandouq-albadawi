@@ -5,8 +5,8 @@ let stmtUid = "", stmtYear = 0;
 
 /* حالة شهر واحد للعضو: paid | unpaid | before (قبل الانضمام) | future */
 function stmtRows(u, y) {
-  const jd = new Date(u.joinDate || "2026-01-01"), n = nw();
-  const jy = jd.getFullYear(), jm = jd.getMonth() + 1;
+  const jd = ymd(u.joinDate || "2026-01-01") || { y: 2026, m: 1 }, n = nw();
+  const jy = jd.y, jm = jd.m;
   return MN.map((name, i) => {
     const m = i + 1, c = gc(u.id, y, m);
     if (c) return { m, name, st: "paid", amount: c.amount, date: c.date || "—" };

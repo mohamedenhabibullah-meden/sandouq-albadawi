@@ -34,7 +34,7 @@ function oAMt() {
   <div class="fg"><label>جدول الأعمال</label><textarea id="mta" rows="4" placeholder="التعارف وصلة الرحم&#10;مراجعة الصندوق&#10;مناقشة قضايا الأسرة"></textarea></div>
   <div class="fa"><button type="submit" class="btn bp">إنشاء</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sMt(e) { e.preventDefault(); MT.push({ id: gid(), title: Q("#mtt").value.trim(), date: Q("#mtd").value, loc: Q("#mtl").value.trim(), budget: +Q("#mtb").value || 0, agenda: Q("#mta").value.trim(), status: "upcoming", mc: [], by: cu.id }); pa(); cM(); go("mtg"); }
+function sMt(e) { e.preventDefault(); MT.push({ id: gid(), title: Q("#mtt").value.trim(), date: Q("#mtd").value, loc: Q("#mtl").value.trim(), budget: posNum(Q("#mtb").value), agenda: Q("#mta").value.trim(), status: "upcoming", mc: [], by: cu.id }); pa(); cM(); go("mtg"); }
 function oMtC(mid) {
   const members = activeMembers();
   oM(`<h2>مساهمة في الاجتماع</h2><form onsubmit="sMtC(event,'${mid}')">
@@ -42,6 +42,6 @@ function oMtC(mid) {
   <div class="fg"><label>المبلغ *</label><input id="mca" type="number" required min="1"></div>
   <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sMtC(e, mid) { e.preventDefault(); const mt = MT.find(x => x.id === mid); if (!mt) return; mt.mc.push({ mid: Q("#mcm").value, amount: +Q("#mca").value, date: td() }); pa(); cM(); go("mtg"); }
+function sMtC(e, mid) { e.preventDefault(); const mt = MT.find(x => x.id === mid); if (!mt) return; mt.mc.push({ mid: Q("#mcm").value, amount: posNum(Q("#mca").value), date: td() }); pa(); cM(); go("mtg"); }
 function tMtS(mid) { const mt = MT.find(x => x.id === mid); if (!mt) return; mt.status = mt.status === "upcoming" ? "active" : mt.status === "active" ? "done" : "upcoming"; pa(); go("mtg"); }
 function dMt(id) { if (confirm("حذف؟")) { tomb(id); MT = MT.filter(m => m.id !== id); pa(); go("mtg"); } }

@@ -37,7 +37,7 @@ function oAEm() {
   <div class="fg"><label>التاريخ</label><input id="emdt" type="date" value="${td()}"></div>
   <div class="fa"><button type="submit" class="btn bd">إنشاء</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sEm(e) { e.preventDefault(); EM.push({ id: gid(), title: Q("#emt").value.trim(), desc: Q("#emd").value.trim(), ben: Q("#emb").value.trim(), target: +Q("#ema").value || 0, date: Q("#emdt").value, status: "active", don: [], by: cu.id }); pa(); cM(); go("emg"); }
+function sEm(e) { e.preventDefault(); EM.push({ id: gid(), title: Q("#emt").value.trim(), desc: Q("#emd").value.trim(), ben: Q("#emb").value.trim(), target: posNum(Q("#ema").value), date: Q("#emdt").value, status: "active", don: [], by: cu.id }); pa(); cM(); go("emg"); }
 function oEEm(id) {
   if (!can("manage_emg")) return; const em = EM.find(x => x.id === id); if (!em) return;
   oM(`<h2>تعديل الحالة المستعجلة</h2><form onsubmit="uEm(event,'${id}')">
@@ -64,7 +64,7 @@ function oADn(eid) {
   <div class="fg"><label>التاريخ</label><input id="dnD" type="date" value="${td()}"></div>
   <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sDn(e, eid) { e.preventDefault(); const em = EM.find(x => x.id === eid); if (!em) return; if (!em.don) em.don = []; em.don.push({ mid: Q("#dnM").value, name: Q("#dnN").value.trim(), amount: +Q("#dnA").value, date: Q("#dnD").value }); pa(); cM(); go("emg"); }
+function sDn(e, eid) { e.preventDefault(); const em = EM.find(x => x.id === eid); if (!em) return; if (!em.don) em.don = []; em.don.push({ mid: Q("#dnM").value, name: Q("#dnN").value.trim(), amount: posNum(Q("#dnA").value), date: Q("#dnD").value }); pa(); cM(); go("emg"); }
 function oEDn(eid, i) {
   if (!can("manage_emg")) return; const em = EM.find(x => x.id === eid); const d = em && em.don[i]; if (!d) return;
   oM(`<h2>تعديل مساهمة</h2><form onsubmit="uDn(event,'${eid}',${i})">
@@ -72,7 +72,7 @@ function oEDn(eid, i) {
   <div class="fg"><label>التاريخ</label><input id="dnD" type="date" value="${esc(d.date || "")}"></div>
   <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function uDn(e, eid, i) { e.preventDefault(); const em = EM.find(x => x.id === eid); const d = em && em.don[i]; if (!d) return; d.amount = +Q("#dnA").value; d.date = Q("#dnD").value; stampEdit(em); pa(); cM(); go("emg"); }
+function uDn(e, eid, i) { e.preventDefault(); const em = EM.find(x => x.id === eid); const d = em && em.don[i]; if (!d) return; d.amount = posNum(Q("#dnA").value) || d.amount; d.date = Q("#dnD").value; stampEdit(em); pa(); cM(); go("emg"); }
 function dDn(eid, i) { const em = EM.find(x => x.id === eid); if (!em || !em.don[i]) return; if (confirm("حذف هذه المساهمة؟")) { em.don.splice(i, 1); stampEdit(em); pa(); go("emg"); } }
 function clEm(id) { const em = EM.find(x => x.id === id); if (em) { em.status = "closed"; pa(); go("emg"); } }
 function dlEm(id) { if (confirm("حذف؟")) { tomb(id); EM = EM.filter(e => e.id !== id); pa(); go("emg"); } }

@@ -35,7 +35,7 @@ function rMon() {
 }
 function gMon(e) {
   e.preventDefault(); const y = +Q("#ry").value, m = +Q("#rm").value; cM();
-  const mc = CO.filter(c => c.year === y && c.month === m), me = EX.filter(ex => ex.date && new Date(ex.date).getFullYear() === y && new Date(ex.date).getMonth() + 1 === m);
+  const mc = CO.filter(c => c.year === y && c.month === m), me = EX.filter(ex => inYM(ex.date, y, m));
   const tI = mc.reduce((s, c) => s + c.amount, 0), tO = me.reduce((s, e) => s + e.amount, 0);
   const paid = mc.map(c => c.memberId), unpaid = activeMembers().filter(u => !paid.includes(u.id));
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير ${MN[m - 1]} ${y}</h3>
@@ -44,7 +44,7 @@ function gMon(e) {
     <div class="sc s"><span class="sl">الوارد</span><span class="sv s">${fm(tI)}</span></div>
     <div class="sc d"><span class="sl">الصادر</span><span class="sv d">${fm(tO)}</span></div>
     <div class="sc a"><span class="sl">الصافي</span><span class="sv a">${fm(tI - tO)}</span></div>
-    <div class="sc"><span class="sl">نسبة التحصيل</span><span class="sv">${activeMembers().length ? Math.round(mc.length / activeMembers().length * 100) : 0}%</span></div>
+    <div class="sc"><span class="sl">نسبة التحصيل</span><span class="sv">${activeMembers().length ? Math.round(paidCount(y, m) / activeMembers().length * 100) : 0}%</span></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">
     <div><h4 style="font-size:13px;font-weight:600;color:var(--success);margin-bottom:6px">دفعوا (${mc.length})</h4>
@@ -56,9 +56,9 @@ function gMon(e) {
 function rAnn() {
   hideRptGrid();
   const sy = Q("#rptYear") ? +Q("#rptYear").value : nw().y;
-  const yc = CO.filter(c => c.year === sy), ye = EX.filter(e => e.date && new Date(e.date).getFullYear() === sy);
+  const yc = CO.filter(c => c.year === sy), ye = EX.filter(e => inY(e.date, sy));
   const tI = yc.reduce((s, c) => s + c.amount, 0), tO = ye.reduce((s, e) => s + e.amount, 0);
-  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => new Date(e.date).getMonth() + 1 === m); bd.push({ mo: MN[m - 1], ci: mc.reduce((s, c) => s + c.amount, 0), co: me.reduce((s, e) => s + e.amount, 0), pc: mc.length }); }
+  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => (ymd(e.date) || {}).m === m); bd.push({ mo: MN[m - 1], ci: mc.reduce((s, c) => s + c.amount, 0), co: me.reduce((s, e) => s + e.amount, 0), pc: mc.length }); }
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير السنوي ${sy}</h3>
   ${can("export_share") ? `<button class="btn bg bsm" onclick="exportAnnual(${sy})">📥 تصدير كصورة</button>` : ''}</div>
   <div class="sg">
@@ -73,7 +73,7 @@ function rAnn() {
 function rGen() {
   hideRptGrid();
   const tI = CO.reduce((s, c) => s + c.amount, 0), tO = EX.reduce((s, e) => s + e.amount, 0);
-  const yd = YEARS.filter(y => CO.some(c => c.year === y) || EX.some(e => e.date && new Date(e.date).getFullYear() === y));
+  const yd = YEARS.filter(y => CO.some(c => c.year === y) || EX.some(e => inY(e.date, y)));
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير العام الشامل</h3>
   ${can("export_share") ? '<button class="btn bg bsm" onclick="exportGeneral()">📥 تصدير كصورة</button>' : ''}</div>
   <div class="sg">
@@ -83,7 +83,7 @@ function rGen() {
     <div class="sc"><span class="sl">السنوات</span><span class="sv">${yd.length}</span></div>
   </div>
   ${yd.length ? `<div class="tw"><table><thead><tr><th>السنة</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمات</th></tr></thead>
-  <tbody>${yd.map(y => { const yc = CO.filter(c => c.year === y), ye = EX.filter(e => e.date && new Date(e.date).getFullYear() === y); const yi = yc.reduce((s, c) => s + c.amount, 0), yo = ye.reduce((s, e) => s + e.amount, 0);
+  <tbody>${yd.map(y => { const yc = CO.filter(c => c.year === y), ye = EX.filter(e => inY(e.date, y)); const yi = yc.reduce((s, c) => s + c.amount, 0), yo = ye.reduce((s, e) => s + e.amount, 0);
       return `<tr><td style="font-weight:600">${y}</td><td style="color:var(--success)">${fm(yi)}</td><td style="color:var(--danger)">${fm(yo)}</td><td>${fm(yi - yo)}</td><td>${yc.length}</td></tr>`; }).join("")}</tbody></table></div>`
       : '<div class="empty">لا توجد بيانات</div>'}</div>`;
 }
