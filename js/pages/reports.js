@@ -2,7 +2,7 @@
 function pgR() {
   const { y } = nw();
   return `<div class="mh"><h1>التقارير</h1>
-  <select id="rptYear" onchange="onRptYearChange()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
+  <select id="rptYear" onchange="onRptYearChange()" class="sel">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
   <div class="rpt-grid" id="rptGrid">
     <div class="rpt-card" onclick="rArr()"><h3>📋 تقرير المتأخرات</h3><p>جميع الأعضاء المتأخرين</p></div>
     <div class="rpt-card" onclick="rMon()"><h3>📅 التقرير الشهري</h3><p>ملخص شهر محدد</p></div>
@@ -20,9 +20,9 @@ function rArr() {
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير المتأخرات — ${sy}</h3>
   ${can("export_share") ? '<button class="btn bg bsm" onclick="exportArrears()">📥 تصدير كصورة</button>' : ''}</div>
   ${rows.length ? `<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
-  <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th></tr></thead>
+  <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th><th></th></tr></thead>
   <tbody>${rows.map(r => `<tr><td style="font-weight:600">${esc(r.u.name)}</td><td><span class="badge b-d">${r.a.length}</span></td>
-  <td>${fm(r.t)} ${C}</td><td style="font-size:11px">${esc(r.a.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (r.a.length > 6 ? "..." : ""))}</td></tr>`).join("")}</tbody></table></div>`
+  <td>${fm(r.t)} ${C}</td><td style="font-size:11px">${esc(r.a.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (r.a.length > 6 ? "..." : ""))}</td><td>${r.u.phone ? `<button class="btn bg bsm" onclick="remindWA('${r.u.id}')">📱 تذكير</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="empty" style="color:var(--success)">لا توجد متأخرات في ${sy}</div>`}</div>`;
 }
 function rMon() {

@@ -3,8 +3,9 @@ function pgC() {
   const { y, m } = nw(); const ys = [...YEARS].sort((a, b) => b - a);
   return `<div class="mh"><h1>المساهمات</h1>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <select id="cY" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${ys.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select>
-    <select id="cM" onchange="fCon()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)"><option value="0">كل الشهور</option>${MN.map((mn, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${mn}</option>`).join("")}</select>
+    <select id="cY" onchange="fCon()" class="sel">${ys.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select>
+    <select id="cM" onchange="fCon()" class="sel"><option value="0">كل الشهور</option>${MN.map((mn, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${mn}</option>`).join("")}</select>
+    ${searchBox("#ct", "بحث عن عضو...")}
     ${can("add_con") ? `<button class="btn bp" onclick="oAC()">+ تسجيل مساهمة</button><button class="btn bs" onclick="oBulk()">تسجيل جماعي</button>` : ""}
     ${can("export_share") ? `<button class="btn bg" onclick="exportContribs(+Q('#cY').value,+Q('#cM').value)">📥 تصدير</button>` : ''}
   </div></div>
@@ -12,12 +13,13 @@ function pgC() {
   <div id="ct"></div>`;
 }
 function fCon() {
+  if (!Q("#cY") || !Q("#ct")) return; /* غادر المستخدم الصفحة قبل انتهاء المؤقّت */
   const y = +Q("#cY").value, m = +Q("#cM").value; let f = CO.filter(c => c.year === y); if (m > 0) f = f.filter(c => c.month === m); f.sort((a, b) => b.month - a.month);
   const t = f.reduce((s, c) => s + c.amount, 0);
   Q("#ct").innerHTML = `<div class="sg"><div class="sc a"><span class="sl">إجمالي الفترة</span><span class="sv a">${fm(t)} ${C}</span></div>
   <div class="sc"><span class="sl">عدد المساهمات</span><span class="sv">${f.length}</span></div></div>
-  ${f.length ? `<div class="card"><div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th><th>تاريخ الدفع</th>${can("add_con") ? '<th></th>' : ''}</tr></thead>
-  <tbody>${f.map(c => { const u = U.find(x => x.id === c.memberId); return `<tr><td>${esc(u ? u.name : "—")}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td><td>${esc(c.date || "—")}</td>${can("add_con") ? `<td><button class="btn bg bsm" style="color:var(--danger)" onclick="dCo('${c.id}')">حذف</button></td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لا توجد مساهمات</div>'}`;
+  ${f.length ? `<div class="card"><div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th><th>تاريخ الدفع</th><th></th></tr></thead>
+  <tbody>${f.map(c => { const u = U.find(x => x.id === c.memberId); return `<tr><td>${esc(u ? u.name : "—")}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td><td>${esc(c.date || "—")}</td><td style="white-space:nowrap">${can("export_share") ? `<button class="btn bg bsm" onclick="exportReceipt('${c.id}')">🧾</button> ` : ""}${can("add_con") ? `<button class="btn bg bsm" onclick="oEC('${c.id}')">تعديل</button> <button class="btn bg bsm" style="color:var(--danger)" onclick="dCo('${c.id}')">حذف</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لا توجد مساهمات</div>'}`;
 }
 function oAC() {
   const members = activeMembers();
@@ -78,4 +80,14 @@ function sBulk(e) {
   if (added === 0) alert("جميع المساهمات المحددة مسجلة مسبقاً");
   pa(); cM(); go("con"); setTimeout(fCon, 50);
 }
-function dCo(id) { if (confirm("حذف هذه المساهمة؟")) { CO = CO.filter(c => c.id !== id); pa(); fCon(); } }
+function oEC(id) {
+  if (!can("add_con")) return; const c = CO.find(x => x.id === id); if (!c) return;
+  const u = U.find(x => x.id === c.memberId);
+  oM(`<h2>تعديل مساهمة</h2><p style="font-size:13px;color:var(--text-sec);margin-bottom:12px">${esc(u ? u.name : "—")} — ${MN[c.month - 1]} ${c.year}</p>
+  <form onsubmit="uCo(event,'${id}')">
+  <div class="fg"><label>المبلغ *</label><input id="eca" type="number" required min="1" value="${c.amount}"></div>
+  <div class="fg"><label>تاريخ الدفع</label><input id="ecd" type="date" value="${esc(c.date || "")}"></div>
+  <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
+}
+function uCo(e, id) { e.preventDefault(); const c = CO.find(x => x.id === id); if (!c) return; c.amount = +Q("#eca").value; c.date = Q("#ecd").value; stampEdit(c); pa(); cM(); fCon(); }
+function dCo(id) { if (confirm("حذف هذه المساهمة؟")) { tomb(id); CO = CO.filter(c => c.id !== id); pa(); fCon(); } }

@@ -5,7 +5,7 @@ function pgAcc() {
   const arr = getArr(u.id); const totalArr = arr.length * A;
   const paid = CO.filter(c => c.memberId === u.id); const totalPaid = paid.reduce((s, c) => s + c.amount, 0);
   const { y } = nw(); const yPaid = paid.filter(c => c.year === y);
-  return `<div class="mh"><h1>حسابي</h1><span class="chip">${esc(u.name)}</span></div>
+  return `<div class="mh"><h1>حسابي</h1><div style="display:flex;gap:8px;align-items:center"><span class="chip">${esc(u.name)}</span><button class="btn bg bsm" onclick="oPw(false)">🔑 تغيير كلمة المرور</button></div></div>
   <div class="sg">
     <div class="sc ${arr.length === 0 ? "s" : "d"}"><span class="sl">الحالة</span><span class="sv ${arr.length === 0 ? "s" : "d"}">${arr.length === 0 ? "✓ منتظم" : "⚠ متأخر"}</span></div>
     <div class="sc a"><span class="sl">إجمالي مساهماتي</span><span class="sv a">${fm(totalPaid)} ${C}</span></div>

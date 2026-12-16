@@ -25,14 +25,14 @@ async function loadFromSheets() {
     const nd = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? new Date(v).toISOString().slice(0, 10) : v;
     const fixRow = o => { if (!o || typeof o !== "object") return o; for (const k of ["date", "joinDate"]) if (k in o) o[k] = nd(o[k]); for (const k of ["password", "username", "phone", "id", "memberId"]) if (k in o && o[k] !== "" && o[k] != null) o[k] = String(o[k]); return o; };
     for (const k of Object.keys(d)) if (Array.isArray(d[k])) d[k].forEach(fixRow);
-    U = safeArr(d.users).map(fixUser).filter(Boolean);
-    CO = safeArr(d.contribs).filter(c => c && c.memberId && typeof c.amount === "number");
-    CM = safeArr(d.committees).filter(c => c && c.id && c.name);
+    U = notTomb(d.users).map(fixUser).filter(Boolean);
+    CO = notTomb(d.contribs).filter(c => c && c.memberId && typeof c.amount === "number");
+    CM = notTomb(d.committees).filter(c => c && c.id && c.name);
     CM.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
-    EX = safeArr(d.expenses).filter(e => e && typeof e.amount === "number");
-    EM = safeArr(d.emergencies).filter(e => e && e.id);
+    EX = notTomb(d.expenses).filter(e => e && typeof e.amount === "number");
+    EM = notTomb(d.emergencies).filter(e => e && e.id);
     EM.forEach(e => { if (!Array.isArray(e.don)) e.don = []; });
-    MT = safeArr(d.meetings).filter(m => m && m.id);
+    MT = notTomb(d.meetings).filter(m => m && m.id);
     MT.forEach(m => { if (!Array.isArray(m.mc)) m.mc = []; });
     if (!U.length) { const def = defs(); U = def.u; CO = def.co; CM = def.cm; await saveToSheets(); }
     paLocal();
@@ -51,20 +51,29 @@ function mergeById(remoteArr, localArr) {
   return Array.from(map.values());
 }
 
+/* حفظ واحد في كل مرة: إن جاء طلب حفظ أثناء حفظ جارٍ نؤجله ونعيده بعده،
+   حتى لا يتداخل طلبان من نفس الجهاز ويمحو أحدهما الآخر. */
+let saving = false, savePending = false;
 async function saveToSheets() {
-  if (!API_URL) { paLocal(); return; }
-  showSync();
+  paLocal();
+  if (!API_URL) return;
+  if (saving) { savePending = true; return; }
+  saving = true; showSync();
+  try { do { savePending = false; await doSave(); } while (savePending); }
+  finally { saving = false; hideSync(); }
+}
+async function doSave() {
   try {
     const freshRes = await fetch(API_URL + "?action=load");
     const freshJson = await freshRes.json();
     if (freshJson && freshJson.success && freshJson.data) {
       const d = freshJson.data;
-      U = mergeById(safeArr(d.users).map(fixUser).filter(Boolean), U);
-      CO = mergeById(safeArr(d.contribs), CO);
-      CM = mergeById(safeArr(d.committees), CM);
-      EX = mergeById(safeArr(d.expenses), EX);
-      EM = mergeById(safeArr(d.emergencies), EM);
-      MT = mergeById(safeArr(d.meetings), MT);
+      U = mergeById(notTomb(d.users).map(fixUser).filter(Boolean), U);
+      CO = mergeById(notTomb(d.contribs), CO);
+      CM = mergeById(notTomb(d.committees), CM);
+      EX = mergeById(notTomb(d.expenses), EX);
+      EM = mergeById(notTomb(d.emergencies), EM);
+      MT = mergeById(notTomb(d.meetings), MT);
     }
   } catch (e) {
     console.error("تعذّر جلب أحدث نسخة قبل الحفظ، سيتم حفظ النسخة المحلية كما هي:", e);
@@ -75,9 +84,8 @@ async function saveToSheets() {
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify({ users: U, contribs: CO, expenses: EX, committees: CM, emergencies: EM, meetings: MT })
     });
-  } catch (e) { console.error("Sheets save error:", e); }
+  } catch (e) { console.error("Sheets save error:", e); toast("تعذّر الحفظ على الخادم — البيانات محفوظة على هذا الجهاز فقط", "err"); }
   paLocal();
-  hideSync();
 }
 
 function pa() { saveToSheets(); }

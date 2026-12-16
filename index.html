@@ -6,6 +6,9 @@
 <title>صندوق أسرة البدوي</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6366f1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
@@ -40,7 +43,7 @@
         <li>تشكيل لجان متخصّصة (تنفيذ، شروط، رقابة) بصلاحيات واضحة</li>
         <li>صندوق طوارئ مستقل للحالات الإنسانية العاجلة</li>
         <li>تقارير تفصيلية وإحصائيات لحظية بضغطة زر</li>
-        <li>تصدير البيانات إلى Excel لأرشفة آمنة</li>
+        <li>تصدير التقارير كصور وإرسالها عبر واتساب لأرشفة آمنة</li>
         <li>حفظ تلقائي على Google Sheets — بياناتك لن تضيع أبداً</li>
         <li>تصميم عصري وسهل الاستخدام يدعم الجوال والحاسوب</li>
       </ul>
@@ -48,7 +51,7 @@
 
     <div class="w-section">
       <h2>💎 لماذا يختلف؟</h2>
-      <p>لأنه ليس مجرد جدول حسابات — إنه نظام متكامل صُمّم خصيصاً لعائلتنا الكريمة بواجهة عربية أصيلة، لا يحتاج خبرة تقنية، ويعمل من أي جهاز وفي أي مكان. كل ريال مسجّل، كل قرار موثّق، وكل فرد يرى دوره بوضوح.</p>
+      <p>لأنه ليس مجرد جدول حسابات — إنه نظام متكامل صُمّم خصيصاً لعائلتنا الكريمة بواجهة عربية أصيلة، لا يحتاج خبرة تقنية، ويعمل من أي جهاز وفي أي مكان. كل أوقية مسجّل، كل قرار موثّق، وكل فرد يرى دوره بوضوح.</p>
     </div>
 
     <div class="w-section">
@@ -67,7 +70,7 @@
 <div class="login-screen" id="LS">
   <div class="login-box">
     <div class="logo">🏦</div>
-    <h1>صندوق أهل البدوي</h1>
+    <h1>صندوق أسرة البدوي</h1>
     <div class="sub">أسرة البدوي — نظام إدارة الصندوق العائلي</div>
     <form onsubmit="login(event)">
       <div class="fg"><label>اسم المستخدم</label><input id="lu" placeholder="أدخل اسمك" required></div>
@@ -81,7 +84,7 @@
 <div class="mob">
   <div class="mob-brand">
     <div class="mob-icon">🏦</div>
-    <span>أهل البدوي</span>
+    <span>أسرة البدوي</span>
   </div>
   <button class="ham" onclick="tSb()" aria-label="القائمة">☰</button>
 </div>
@@ -92,7 +95,7 @@
     <div class="sb-head">
       <div class="sb-brand">
         <div class="sb-icon">🏦</div>
-        <div><div class="sb-title">أهل البدوي</div><div class="sb-sub">نظام إدارة الصندوق</div></div>
+        <div><div class="sb-title">أسرة البدوي</div><div class="sb-sub">نظام إدارة الصندوق</div></div>
       </div>
     </div>
     <nav class="sb-nav">
@@ -116,6 +119,7 @@
     <div class="sb-footer">
       <div class="sb-avatar" id="sbAv"></div>
       <div class="sb-uinfo"><div class="sb-uname" id="ui"></div><div class="sb-urole" id="rbdg"></div></div>
+      <button class="btn-out" onclick="toggleTheme()" title="الوضع الداكن" id="themeBtn">🌙</button>
       <button class="btn-out" onclick="logout()" title="تسجيل الخروج">🚪</button>
     </div>
   </aside>
@@ -134,6 +138,7 @@
 <script src="js/pages/dashboard.js"></script>
 <script src="js/pages/members.js"></script>
 <script src="js/pages/statements.js"></script>
+<script src="js/pages/activity.js"></script>
 <script src="js/pages/contributions.js"></script>
 <script src="js/pages/expenses.js"></script>
 <script src="js/pages/committees.js"></script>
@@ -144,8 +149,10 @@
 <script src="js/pages/users.js"></script>
 <script>
 "use strict";
+initTheme();
 initModalClose();
 initApp();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

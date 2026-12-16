@@ -3,14 +3,14 @@
 
 function pgM() {
   return `<div class="mh"><h1>الأعضاء <span class="chip">${activeMembers().length}</span></h1>
-  <div style="display:flex;gap:8px">${can("manage_mem") ? '<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>' : ''}
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${searchBox("#mtab", "بحث عن عضو...")}${can("manage_mem") ? '<button class="btn bp" onclick="oAM()">+ إضافة عضو</button>' : ''}
   ${can("export_share") ? '<button class="btn bg" onclick="exportMembers()">📥 تصدير</button>' : ''}</div></div>
-  ${U.length ? `<div class="card"><div class="tw"><table>
+  ${U.length ? `<div class="card"><div class="tw"><table id="mtab">
   <thead><tr><th>#</th><th>الاسم</th><th>الهاتف</th><th>الانضمام</th><th>الدور</th><th>الحالة</th>${can("manage_mem") ? '<th>إجراءات</th>' : ''}</tr></thead>
   <tbody>${U.map((u, i) => { const ar = getArr(u.id); const disabled = u.active === false; return `<tr style="${disabled ? 'opacity:.55' : ''}"><td>${i + 1}</td><td style="font-weight:600">${esc(u.name)}</td><td style="direction:ltr;text-align:right">${esc(u.phone || "—")}</td>
   <td>${esc(u.joinDate || "—")}</td><td><span class="badge b-a">${esc(RN[u.role] || "عضو")}</span></td>
   <td>${disabled ? '<span class="badge b-d">معطّل</span>' : (ar.length > 0 ? `<span class="badge b-d">متأخر (${ar.length})</span>` : '<span class="badge b-s">منتظم</span>')}</td>
-  ${can("manage_mem") ? `<td><button class="btn bg bsm" onclick="oEM('${u.id}')">تعديل</button> ${u.id !== cu.id ? `<button class="btn bg bsm" style="color:var(--danger)" onclick="toggleMember('${u.id}')">${disabled ? "تفعيل" : "تعطيل"}</button>` : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لم يتم إضافة أعضاء</div>'}`;
+  ${can("manage_mem") ? `<td style="white-space:nowrap">${ar.length > 0 && !disabled && u.phone ? `<button class="btn bg bsm" title="تذكير واتساب" onclick="remindWA('${u.id}')">📱</button> ` : ""}<button class="btn bg bsm" onclick="oEM('${u.id}')">تعديل</button> ${u.id !== cu.id ? `<button class="btn bg bsm" style="color:var(--danger)" onclick="toggleMember('${u.id}')">${disabled ? "تفعيل" : "تعطيل"}</button>` : ""}</td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لم يتم إضافة أعضاء</div>'}`;
 }
 
 function oAM() {
@@ -24,10 +24,12 @@ function oAM() {
   <div class="fg"><label>الدور</label><select id="mr"><option value="member">عضو عادي</option><option value="conditions">لجنة معرفة الأحوال</option><option value="execution">لجنة التنفيذ</option><option value="external">اللجنة الخارجية</option><option value="admin">مسؤول النظام</option></select></div>
   <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sM(e) {
+async function sM(e) {
   e.preventDefault(); const n = Q("#mn").value.trim(), un = Q("#mu").value.trim(); if (!n || !un) return;
   if (U.find(x => x.username === un)) { alert("اسم المستخدم موجود"); return; }
-  U.push({ id: gid(), name: n, username: un, password: Q("#mp").value || "1234", phone: Q("#mh").value.trim(), joinDate: Q("#mj").value, role: Q("#mr").value, active: true }); pa(); cM(); go("mem");
+  const rec = { id: gid(), name: n, username: un, phone: Q("#mh").value.trim(), joinDate: Q("#mj").value, role: Q("#mr").value, active: true };
+  rec.password = await makePw(Q("#mp").value || "1234");
+  U.push(rec); pa(); cM(); go("mem");
 }
 function oEM(id) {
   if (!can("manage_mem")) return; const u = U.find(x => x.id === id); if (!u) return;
@@ -40,12 +42,13 @@ function oEM(id) {
   <div class="fg"><label>الدور</label><select id="mr">${["member", "conditions", "execution", "external", "admin"].map(r => `<option value="${r}" ${u.role === r ? "selected" : ""}>${RN[r]}</option>`).join("")}</select></div>
   <div class="fa"><button type="submit" class="btn bp">تحديث</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function uM(e, id) {
+async function uM(e, id) {
   e.preventDefault(); const u = U.find(x => x.id === id); if (!u) return;
-  u.name = Q("#mn").value.trim(); const nu = Q("#mu").value.trim();
+  const nu = Q("#mu").value.trim(), name = Q("#mn").value.trim(), pw = Q("#mp").value;
   if (nu !== u.username && U.find(x => x.username === nu && x.id !== id)) { alert("اسم المستخدم موجود"); return; }
-  u.username = nu; const pw = Q("#mp").value; if (pw) u.password = pw;
-  u.phone = Q("#mh").value.trim(); u.joinDate = Q("#mj").value; u.role = Q("#mr").value; pa(); cM(); go("mem");
+  const phone = Q("#mh").value.trim(), jd = Q("#mj").value, role = Q("#mr").value;
+  if (pw) u.password = await makePw(pw);
+  u.name = name; u.username = nu; u.phone = phone; u.joinDate = jd; u.role = role; pa(); cM(); go("mem");
 }
 
 /* تعطيل/تفعيل بدل الحذف الفعلي: الحذف كان يمسح مساهمات العضو من CO،

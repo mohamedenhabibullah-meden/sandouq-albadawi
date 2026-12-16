@@ -2,7 +2,7 @@
 /* بناء وتصدير التقارير (كصورة / واتساب) */
 
 function buildReportHTML(title, headers, rows, summary) {
-  let h = `<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;width:760px;box-sizing:border-box;letter-spacing:0">
+  let h = `<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;width:760px;box-sizing:border-box;letter-spacing:0;color:#111827">
   <div style="text-align:center;margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid #6366f1">
     <h2 style="color:#6366f1;margin:0 0 4px;font-size:20px">صندوق أسرة البدوي</h2>
     <h3 style="color:#374151;margin:0;font-size:16px">${esc(title)}</h3>
@@ -10,8 +10,8 @@ function buildReportHTML(title, headers, rows, summary) {
   </div>`;
   if (summary) h += `<div style="display:flex;gap:12px;margin-bottom:14px;flex-wrap:wrap">${summary}</div>`;
   h += `<table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:auto;letter-spacing:0">
-  <thead><tr>${headers.map(hd => `<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600;letter-spacing:0;text-transform:none;white-space:normal;vertical-align:middle">${esc(hd)}</th>`).join("")}</tr></thead>
-  <tbody>${rows.map((r, i) => `<tr style="background:${i % 2 === 0 ? "#f9fafb" : "#fff"}">${r.map(c => `<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb;letter-spacing:0;white-space:normal;word-break:break-word;vertical-align:middle">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  <thead><tr>${headers.map(hd => `<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600;letter-spacing:0;text-transform:none;white-space:normal;vertical-align:middle;border:0">${esc(hd)}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map((r, i) => `<tr style="background:${i % 2 === 0 ? "#f9fafb" : "#fff"}">${r.map(c => `<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb;letter-spacing:0;white-space:normal;word-break:break-word;vertical-align:middle;color:#111827">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
   <div style="margin-top:14px;text-align:center;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:8px">تم إنشاء هذا التقرير بواسطة نظام صندوق أسرة البدوي</div></div>`;
   return h;
 }
@@ -124,4 +124,13 @@ function exportStatement() {
   const sum = summaryBox("المدفوع", fm(paid.reduce((s, r) => s + r.amount, 0)) + " " + C, "#ecfdf5") + summaryBox("أشهر مدفوعة", paid.length + "/12", "#eef2ff") + summaryBox("المتأخر", fm(unpaid.length * A) + " " + C, "#fef2f2");
   const title = `كشف حساب ${u.name} ${stmtYear}`;
   oM(buildReportHTML(title, ["الشهر", "الحالة", "المبلغ", "تاريخ الدفع"], data, sum) + shareButtons(title.replace(/ /g, "_")));
+}
+
+function exportReceipt(id) {
+  if (!can("export_share")) { alert("ليس لديك صلاحية التصدير"); return; }
+  const c = CO.find(x => x.id === id); if (!c) return;
+  const u = U.find(x => x.id === c.memberId), by = U.find(x => x.id === c.by);
+  const rows = [["العضو", esc(u ? u.name : "—")], ["عن شهر", MN[c.month - 1] + " " + c.year], ["المبلغ", fm(c.amount) + " " + C], ["تاريخ الدفع", esc(c.date || "—")], ["استلمها", esc(by ? by.name : "—")]];
+  const title = "إيصال مساهمة";
+  oM(buildReportHTML(title, ["البيان", "التفاصيل"], rows, summaryBox("المبلغ المدفوع", fm(c.amount) + " " + C, "#ecfdf5")) + shareButtons("إيصال_" + (u ? u.name.replace(/ /g, "_") : "") + "_" + c.year + "-" + c.month));
 }

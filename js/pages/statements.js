@@ -23,8 +23,8 @@ function pgStmt() {
   if (!stmtUid || !U.find(x => x.id === stmtUid)) stmtUid = (U[0] || {}).id || "";
   if (!stmtYear) stmtYear = nw().y;
   const u = U.find(x => x.id === stmtUid);
-  const sel = `<select id="stU" onchange="stmtSet()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${U.map(x => `<option value="${x.id}" ${x.id === stmtUid ? "selected" : ""}>${esc(x.name)}${x.active === false ? " (معطّل)" : ""}</option>`).join("")}</select>
-  <select id="stY" onchange="stmtSet()" style="padding:8px 12px;border:1px solid var(--border);border-radius:10px;font-family:var(--font);font-size:13px;background:var(--bg-card)">${YEARS.map(yr => `<option value="${yr}" ${yr === stmtYear ? "selected" : ""}>${yr}</option>`).join("")}</select>`;
+  const sel = `<select id="stU" onchange="stmtSet()" class="sel">${U.map(x => `<option value="${x.id}" ${x.id === stmtUid ? "selected" : ""}>${esc(x.name)}${x.active === false ? " (معطّل)" : ""}</option>`).join("")}</select>
+  <select id="stY" onchange="stmtSet()" class="sel">${YEARS.map(yr => `<option value="${yr}" ${yr === stmtYear ? "selected" : ""}>${yr}</option>`).join("")}</select>`;
   if (!u) return `<div class="mh"><h1>سجل المساهمين</h1></div><div class="card empty">لا يوجد أعضاء</div>`;
   const rows = stmtRows(u, stmtYear);
   const paid = rows.filter(r => r.st === "paid"), unpaid = rows.filter(r => r.st === "unpaid");

@@ -2,7 +2,7 @@
 function pgMt() {
   const sorted = [...MT].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return `<div class="mh"><h1>الاجتماع السنوي</h1>${can("manage_mtg") ? '<button class="btn bp" onclick="oAMt()">+ اجتماع جديد</button>' : ""}</div>
-  <p style="font-size:13px;color:var(--text-sec);margin-bottom:16px">الاجتماع السنوي لأهل البدوي — للتعارف وصلة الرحم ومناقشة قضايا الأسرة</p>
+  <p style="font-size:13px;color:var(--text-sec);margin-bottom:16px">الاجتماع السنوي لأسرة البدوي — للتعارف وصلة الرحم ومناقشة قضايا الأسرة</p>
   ${sorted.length ? sorted.map(rMt).join("") : '<div class="card empty">لم يتم تسجيل اجتماعات</div>'}`;
 }
 function rMt(mt) {
@@ -27,7 +27,7 @@ function rMt(mt) {
 }
 function oAMt() {
   oM(`<h2>اجتماع سنوي جديد</h2><form onsubmit="sMt(event)">
-  <div class="fg"><label>العنوان *</label><input id="mtt" required value="الاجتماع السنوي لأهل البدوي ${nw().y}"></div>
+  <div class="fg"><label>العنوان *</label><input id="mtt" required value="الاجتماع السنوي لأسرة البدوي ${nw().y}"></div>
   <div class="fg"><label>التاريخ</label><input id="mtd" type="date"></div>
   <div class="fg"><label>المكان</label><input id="mtl"></div>
   <div class="fg"><label>الميزانية (${C})</label><input id="mtb" type="number" min="0"></div>
@@ -44,4 +44,4 @@ function oMtC(mid) {
 }
 function sMtC(e, mid) { e.preventDefault(); const mt = MT.find(x => x.id === mid); if (!mt) return; mt.mc.push({ mid: Q("#mcm").value, amount: +Q("#mca").value, date: td() }); pa(); cM(); go("mtg"); }
 function tMtS(mid) { const mt = MT.find(x => x.id === mid); if (!mt) return; mt.status = mt.status === "upcoming" ? "active" : mt.status === "active" ? "done" : "upcoming"; pa(); go("mtg"); }
-function dMt(id) { if (confirm("حذف؟")) { MT = MT.filter(m => m.id !== id); pa(); go("mtg"); } }
+function dMt(id) { if (confirm("حذف؟")) { tomb(id); MT = MT.filter(m => m.id !== id); pa(); go("mtg"); } }
