@@ -19,9 +19,9 @@ function rEm(em) {
   </div>
   <div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>المُجمع: ${fm(col)} ${C}</span><span>المطلوب: ${fm(em.target || 0)} ${C}</span></div>
   <div class="pbar"><div style="width:${pct}%"></div></div></div>
-  ${em.don && em.don.length ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">المساهمون (${em.don.length})</div>
+  ${em.don && em.don.length ? `<div style="margin-top:10px"><div style="font-size:12px;font-weight:600;margin-bottom:4px">المساهمون (${shown(em.don).length})</div>
   <div class="tw"><table><thead><tr><th>الاسم</th><th>المبلغ</th><th>التاريخ</th>${can("manage_emg") ? "<th></th>" : ""}</tr></thead>
-  <tbody>${em.don.map((d, i) => { const u = U.find(x => x.id === d.mid); return `<tr><td>${esc(u ? u.name : (d.name || "—"))}</td><td>${fm(d.amount)}</td><td>${esc(d.date || "—")}</td>${can("manage_emg") ? `<td style="white-space:nowrap"><button class="btn bg bsm" onclick="oEDn('${em.id}',${i})">تعديل</button> <button class="btn bg bsm" style="color:var(--danger)" onclick="dDn('${em.id}',${i})">حذف</button></td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : ""}
+  <tbody>${em.don.map((d, i) => { if (isGone(d.mid)) return ""; const u = U.find(x => x.id === d.mid); return `<tr><td>${esc(u ? u.name : (d.name || "—"))}</td><td>${fm(d.amount)}</td><td>${esc(d.date || "—")}</td>${can("manage_emg") ? `<td style="white-space:nowrap"><button class="btn bg bsm" onclick="oEDn('${em.id}',${i})">تعديل</button> <button class="btn bg bsm" style="color:var(--danger)" onclick="dDn('${em.id}',${i})">حذف</button></td>` : ""}</tr>`; }).join("")}</tbody></table></div></div>` : ""}
   ${can("manage_emg") ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
   <button class="btn bp bsm" onclick="oADn('${em.id}')">+ مساهمة</button>
   <button class="btn bg bsm" onclick="oEEm('${em.id}')">تعديل</button>
@@ -64,7 +64,7 @@ function oADn(eid) {
   <div class="fg"><label>التاريخ</label><input id="dnD" type="date" value="${td()}"></div>
   <div class="fa"><button type="submit" class="btn bp">حفظ</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function sDn(e, eid) { e.preventDefault(); const em = EM.find(x => x.id === eid); if (!em) return; if (!em.don) em.don = []; em.don.push({ mid: Q("#dnM").value, name: Q("#dnN").value.trim(), amount: posNum(Q("#dnA").value), date: Q("#dnD").value }); pa(); cM(); go("emg"); }
+function sDn(e, eid) { e.preventDefault(); const em = EM.find(x => x.id === eid); if (!em) return; if (!em.don) em.don = []; const a = posNum(Q("#dnA").value); if (!a) { alert("أدخل مبلغاً صحيحاً أكبر من صفر"); return; } em.don.push({ mid: Q("#dnM").value, name: Q("#dnN").value.trim(), amount: a, date: Q("#dnD").value }); pa(); cM(); go("emg"); }
 function oEDn(eid, i) {
   if (!can("manage_emg")) return; const em = EM.find(x => x.id === eid); const d = em && em.don[i]; if (!d) return;
   oM(`<h2>تعديل مساهمة</h2><form onsubmit="uDn(event,'${eid}',${i})">

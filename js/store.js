@@ -15,40 +15,74 @@ function defs() {
   return { u, co, cm };
 }
 
+const KINDS = ["users", "contribs", "committees", "expenses", "emergencies", "meetings"];
+function allData() { return { users: U, contribs: CO, committees: CM, expenses: EX, emergencies: EM, meetings: MT }; }
+function setData(d) { U = d.users; CO = d.contribs; CM = d.committees; EX = d.expenses; EM = d.emergencies; MT = d.meetings; if (typeof cu !== "undefined" && cu) cu = U.find(u => u.id === cu.id) || cu; }
+
+/* تنظيف البيانات القادمة من الخادم أو من التخزين المحلي بنفس الطريقة */
+function normalize(d) {
+  d = d || {};
+  const nd = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? new Date(v).toISOString().slice(0, 10) : v;
+  const fixRow = o => { if (!o || typeof o !== "object") return o; for (const k of ["date", "joinDate"]) if (k in o) o[k] = nd(o[k]); for (const k of ["password", "username", "phone", "id", "memberId"]) if (k in o && o[k] !== "" && o[k] != null) o[k] = String(o[k]); return o; };
+  for (const k of KINDS) safeArr(d[k]).forEach(fixRow);
+  const cm = safeArr(d.committees).filter(c => c && c.id && c.name); cm.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
+  const em = safeArr(d.emergencies).filter(e => e && e.id); em.forEach(e => { if (!Array.isArray(e.don)) e.don = []; });
+  const mt = safeArr(d.meetings).filter(m => m && m.id); mt.forEach(m => { if (!Array.isArray(m.mc)) m.mc = []; });
+  return {
+    users: safeArr(d.users).map(fixUser).filter(Boolean),
+    contribs: safeArr(d.contribs).map(numAmt).filter(c => c && c.id && c.memberId && typeof c.amount === "number"),
+    committees: cm,
+    expenses: safeArr(d.expenses).map(numAmt).filter(e => e && e.id && typeof e.amount === "number"),
+    emergencies: em, meetings: mt
+  };
+}
+
+/* ===== المزامنة =====
+   BASE = آخر نسخة معروفة من الخادم (نص كل سجل حسب معرّفه). السجل المحلي "معدَّل" إذا اختلف عنها.
+   عند الدمج: نأخذ نسخة الخادم، إلا ما عدّله هذا الجهاز فتطغى نسخته. وما غاب عن الخادم ولم يُعدَّل
+   هنا يُعتبر محذوفاً من جهاز آخر فلا نعيده. هكذا لا يمحو جهاز بنسخة قديمة تعديلات غيره ولا يعيد محذوفاته. */
+let BASE = ld("base", null);
+/* بصمة سجل لا تتأثر بترتيب الحقول */
+function sig(x) { return JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(n => [n, v[n]])) : v); }
+function baseOf(d) { const b = {}; for (const k of KINDS) { b[k] = {}; safeArr(d[k]).forEach(x => { if (x && x.id) b[k][x.id] = sig(x); }); } return b; }
+function isDirty(k, x) { return !BASE || !BASE[k] || BASE[k][x.id] !== sig(x); }
+function hasDirty() { const d = allData(); return KINDS.some(k => safeArr(d[k]).some(x => x && x.id && isDirty(k, x))); }
+function mergeKind(k, remote, local) {
+  const out = [], seen = new Set(), loc = new Map();
+  safeArr(local).forEach(x => { if (x && x.id) loc.set(x.id, x); });
+  notTomb(remote).forEach(r => { if (!r || !r.id || seen.has(r.id)) return; seen.add(r.id); const l = loc.get(r.id); out.push(l && isDirty(k, l) ? l : r); });
+  loc.forEach(l => { if (!seen.has(l.id) && !TOMB.has(l.id) && isDirty(k, l)) out.push(l); });
+  return out;
+}
+function mergeAll(remote) { const loc = allData(), out = {}; for (const k of KINDS) out[k] = mergeKind(k, remote[k], loc[k]); return out; }
+function setBase(b) { BASE = b; sv("base", b); }
+
+async function fetchRemote() {
+  const res = await fetch(API_URL + "?action=load");
+  const json = await res.json();
+  if (!json || !json.success || !json.data) throw new Error("استجابة غير صالحة من الخادم");
+  return normalize(json.data);
+}
+
 async function loadFromSheets() {
   if (!API_URL) return false;
   try {
-    const res = await fetch(API_URL + "?action=load");
-    const json = await res.json();
-    if (!json.success || !json.data) return false;
-    const d = json.data;
-    const nd = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? new Date(v).toISOString().slice(0, 10) : v;
-    const fixRow = o => { if (!o || typeof o !== "object") return o; for (const k of ["date", "joinDate"]) if (k in o) o[k] = nd(o[k]); for (const k of ["password", "username", "phone", "id", "memberId"]) if (k in o && o[k] !== "" && o[k] != null) o[k] = String(o[k]); return o; };
-    for (const k of Object.keys(d)) if (Array.isArray(d[k])) d[k].forEach(fixRow);
-    U = notTomb(d.users).map(fixUser).filter(Boolean);
-    CO = notTomb(d.contribs).map(numAmt).filter(c => c && c.memberId && typeof c.amount === "number");
-    CM = notTomb(d.committees).filter(c => c && c.id && c.name);
-    CM.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
-    EX = notTomb(d.expenses).map(numAmt).filter(e => e && typeof e.amount === "number");
-    EM = notTomb(d.emergencies).filter(e => e && e.id);
-    EM.forEach(e => { if (!Array.isArray(e.don)) e.don = []; });
-    MT = notTomb(d.meetings).filter(m => m && m.id);
-    MT.forEach(m => { if (!Array.isArray(m.mc)) m.mc = []; });
-    if (!U.length) { const def = defs(); U = def.u; CO = def.co; CM = def.cm; await saveToSheets(); }
+    const remote = await fetchRemote();
+    if (!remote.users.length) {
+      /* الخادم فارغ: نرفع ما على هذا الجهاز إن وُجد، وإلا البيانات الافتراضية */
+      if (!U.length) { const def = defs(); setData({ users: def.u, contribs: def.co, committees: def.cm, expenses: [], emergencies: [], meetings: [] }); }
+      setBase(baseOf({}));
+      await saveToSheets();
+      return true;
+    }
+    /* أول تشغيل بعد التحديث (لا BASE): نثق بالخادم كما كان التطبيق يفعل سابقاً */
+    const trusted = {}; for (const k of KINDS) trusted[k] = notTomb(remote[k]);
+    setData(BASE ? mergeAll(remote) : trusted);
+    setBase(baseOf(remote));
     paLocal();
+    if (hasDirty() || TOMB.size) saveToSheets(); /* تعديلات أو محذوفات بقيت من جلسة سابقة بلا اتصال */
     return true;
   } catch (e) { console.error("Sheets load error:", e); return false; }
-}
-
-/* دمج بسيط حسب المعرّف (id): يبقي كل عنصر من أي من المصدرين، والنسخة
-   المحلية تطغى عند تطابق نفس المعرّف. هذا يقلّل من ضياع التعديلات حين
-   يحفظ عضوان من لجنة التنفيذ في نفس اللحظة تقريباً: كل إضافة جديدة لها
-   معرّف مختلف فتُحفظ الاثنتان معاً بدل أن تمحو إحداهما الأخرى. */
-function mergeById(remoteArr, localArr) {
-  const map = new Map();
-  safeArr(remoteArr).forEach(item => { if (item && item.id) map.set(item.id, item); });
-  safeArr(localArr).forEach(item => { if (item && item.id) map.set(item.id, item); });
-  return Array.from(map.values());
 }
 
 /* حفظ واحد في كل مرة: إن جاء طلب حفظ أثناء حفظ جارٍ نؤجله ونعيده بعده،
@@ -59,62 +93,63 @@ async function saveToSheets() {
   if (!API_URL) return;
   if (saving) { savePending = true; return; }
   saving = true; showSync();
-  try { do { savePending = false; await doSave(); } while (savePending); }
+  try { do { savePending = false; if (!(await doSave())) break; } while (savePending); }
   finally { saving = false; hideSync(); }
 }
 async function doSave() {
   try {
-    const freshRes = await fetch(API_URL + "?action=load");
-    const freshJson = await freshRes.json();
-    if (freshJson && freshJson.success && freshJson.data) {
-      const d = freshJson.data;
-      U = mergeById(notTomb(d.users).map(fixUser).filter(Boolean), U);
-      CO = mergeById(notTomb(d.contribs), CO);
-      CM = mergeById(notTomb(d.committees), CM);
-      EX = mergeById(notTomb(d.expenses), EX);
-      EM = mergeById(notTomb(d.emergencies), EM);
-      MT = mergeById(notTomb(d.meetings), MT);
-    }
+    /* لا نرسل أبداً دون جلب أحدث نسخة أولاً: الإرسال الأعمى كان يمحو تعديلات الآخرين */
+    const remote = await fetchRemote();
+    const merged = mergeAll(remote), dead = [...TOMB]; setData(merged); paLocal(); setBase(baseOf(remote));
+    const sent = baseOf(merged), body = JSON.stringify(merged);
+    const res = await fetch(API_URL + "?action=save", { method: "POST", headers: { "Content-Type": "text/plain" }, body });
+    let ok = true;
+    try { const j = await res.json(); ok = !(j && (j.success === false || j.error)); } catch { ok = res.ok !== false; }
+    if (!ok) throw new Error("رفض الخادم الحفظ");
+    setBase(sent);
+    untomb(dead); /* وصل الحذف إلى الخادم فلا حاجة لشاهده، وإلا منع استعادته من جهاز آخر */
+    return true;
   } catch (e) {
-    console.error("تعذّر جلب أحدث نسخة قبل الحفظ، سيتم حفظ النسخة المحلية كما هي:", e);
+    console.error("Sheets save error:", e);
+    toast("تعذّر الحفظ على الخادم — التعديلات محفوظة على هذا الجهاز وستُرسل عند الحفظ التالي", "err");
+    return false;
   }
-  try {
-    await fetch(API_URL + "?action=save", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ users: U, contribs: CO, expenses: EX, committees: CM, emergencies: EM, meetings: MT })
-    });
-  } catch (e) { console.error("Sheets save error:", e); toast("تعذّر الحفظ على الخادم — البيانات محفوظة على هذا الجهاز فقط", "err"); }
-  paLocal();
 }
 
 function pa() { saveToSheets(); }
 
+/* قراءة البيانات المحفوظة على هذا الجهاز؛ ترجع true إن وُجدت بيانات صالحة */
+function loadLocal() {
+  const u = ld("users", null);
+  if (!(Array.isArray(u) && u.length && u.some(validUser))) return false;
+  setData(normalize({ users: u, contribs: ld("contribs", []), committees: ld("committees", []), expenses: ld("expenses", []), emergencies: ld("emergencies", []), meetings: ld("meetings", []) }));
+  return true;
+}
+
+function showOffline() {
+  showLoader(); const sp = Q(".spinner"); if (sp) sp.style.display = "none";
+  Q(".loading-text").innerHTML = 'تعذّر الاتصال بالخادم، ولا توجد بيانات محفوظة على هذا الجهاز.<br>تحقق من الاتصال ثم أعد المحاولة.<br><button class="btn bp" style="margin-top:12px" onclick="location.reload()">إعادة المحاولة</button>';
+}
+
 async function initApp() {
   showLoader("جاري تحميل البيانات...");
+  const hadLocal = loadLocal();
   let loaded = false;
   if (API_URL) {
     showLoader("جاري الاتصال بـ Google Sheets...");
     loaded = await loadFromSheets();
   }
   if (!loaded) {
-    let u = ld("users", null), co = ld("contribs", null), cm = ld("committees", null);
-    if (Array.isArray(u) && u.length && u.some(validUser)) {
-      U = u.map(fixUser).filter(Boolean);
-      CO = safeArr(co).map(numAmt).filter(c => c && c.memberId && typeof c.amount === "number");
-      CM = safeArr(cm).filter(c => c && c.id && c.name);
-      CM.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
-      EX = safeArr(ld("expenses", [])).map(numAmt).filter(e => e && typeof e.amount === "number");
-      EM = safeArr(ld("emergencies", [])).filter(e => e && e.id);
-      MT = safeArr(ld("meetings", [])).filter(m => m && m.id);
-    } else {
-      const d = defs(); U = d.u; CO = d.co; CM = d.cm; EX = []; EM = []; MT = [];
-      paLocal();
-    }
+    /* جهاز جديد بلا اتصال: لا ننشئ بيانات افتراضية، لأنها كانت تسمح بالدخول بكلمة 1234
+       ثم تُدمج فوق بيانات الخادم الحقيقية عند عودة الاتصال */
+    if (API_URL && !hadLocal) { showOffline(); return; }
+    if (!hadLocal) { const d = defs(); setData({ users: d.u, contribs: d.co, committees: d.cm, expenses: [], emergencies: [], meetings: [] }); paLocal(); }
+    if (API_URL && !BASE) setBase(baseOf(allData())); /* ما على الجهاز هو آخر ما نعرفه عن الخادم */
     if (!CM.length) CM = defs().cm;
+    if (API_URL) toast("تعذّر الاتصال بالخادم — تعمل الآن على النسخة المحفوظة في هذا الجهاز", "err");
   }
   hideLoader();
   const sid = ld("session", null);
-  if (sid) { const u = U.find(x => x.id === sid); if (u && u.active !== false) { cu = u; enterApp(); return; } }
+  if (sid) { const u = U.find(x => x.id === sid); if (u && u.active !== false && !isDeleted(u)) { cu = u; enterApp(); return; } }
   Q("#WS").style.display = "block";
 }

@@ -26,6 +26,8 @@ function sEx(e, id) {
   e.preventDefault();
   const d = { desc: Q("#ed").value.trim(), ben: Q("#eb").value.trim(), amount: posNum(Q("#ea").value), date: Q("#edt").value || td(), com: Q("#ec").value, notes: Q("#en").value.trim() };
   if (!d.amount) { alert("أدخل مبلغاً صحيحاً أكبر من صفر"); return; }
+  const old = id ? EX.find(t => t.id === id) : null, avail = bal() + (old ? old.amount : 0);
+  if (d.amount > avail && d.amount > (old ? old.amount : 0) && !confirm(`المبلغ أكبر من رصيد الصندوق (${fm(avail)} ${C}). هل تريد المتابعة؟`)) return;
   if (id) { const x = EX.find(t => t.id === id); if (!x) return; Object.assign(x, d); stampEdit(x); }
   else EX.push({ id: gid(), ...d, by: cu.id });
   pa(); cM(); go("exp");

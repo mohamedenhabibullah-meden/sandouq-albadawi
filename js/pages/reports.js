@@ -1,5 +1,6 @@
 "use strict";
 function pgR() {
+  if (!can("view_rpt")) return denied();
   const { y } = nw();
   return `<div class="mh"><h1>التقارير</h1>
   <select id="rptYear" onchange="onRptYearChange()" class="sel">${YEARS.map(yr => `<option value="${yr}" ${yr === y ? "selected" : ""}>${yr}</option>`).join("")}</select></div>
@@ -15,10 +16,10 @@ function hideRptGrid() { const g = Q("#rptGrid"); if (g) g.style.display = "none
 function rArr() {
   hideRptGrid();
   const sy = Q("#rptYear") ? +Q("#rptYear").value : nw().y;
-  const rows = activeMembers().map(u => { const a = getArr(u.id).filter(x => x.year === sy); return { u, a, t: a.length * A }; }).filter(r => r.a.length > 0).sort((a, b) => b.a.length - a.a.length);
+  const rows = activeMembers().map(u => { const a = getArr(u.id).filter(x => x.year === sy); return { u, a, t: due(a) }; }).filter(r => r.a.length > 0).sort((a, b) => b.a.length - a.a.length);
   const gt = rows.reduce((s, r) => s + r.t, 0);
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير المتأخرات — ${sy}</h3>
-  ${can("export_share") ? '<button class="btn bg bsm" onclick="exportArrears()">📥 تصدير كصورة</button>' : ''}</div>
+  ${can("export_share") ? `<button class="btn bg bsm" onclick="exportArrears(${sy})">📥 تصدير كصورة</button>` : ''}</div>
   ${rows.length ? `<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
   <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th><th></th></tr></thead>
   <tbody>${rows.map(r => `<tr><td style="font-weight:600">${esc(r.u.name)}</td><td><span class="badge b-d">${r.a.length}</span></td>
@@ -33,11 +34,14 @@ function rMon() {
   <div class="fg"><label>الشهر</label><select id="rm">${MN.map((mn, i) => `<option value="${i + 1}" ${i + 1 === m ? "selected" : ""}>${mn}</option>`).join("")}</select></div>
   <div class="fa"><button type="submit" class="btn bp">عرض</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
-function gMon(e) {
-  e.preventDefault(); const y = +Q("#ry").value, m = +Q("#rm").value; cM();
+function gMon(e) { e.preventDefault(); const y = +Q("#ry").value, m = +Q("#rm").value; cM(); showMon(y, m); }
+/* التقرير المعروض حالياً، ليُعاد رسمه بعد تعديل مساهمة منه */
+let lastRpt = null;
+function showMon(y, m) {
+  lastRpt = () => showMon(y, m);
   const mc = CO.filter(c => c.year === y && c.month === m), me = EX.filter(ex => inYM(ex.date, y, m));
   const tI = mc.reduce((s, c) => s + c.amount, 0), tO = me.reduce((s, e) => s + e.amount, 0);
-  const paid = mc.map(c => c.memberId), unpaid = activeMembers().filter(u => !paid.includes(u.id));
+  const unpaid = activeMembers().filter(u => !isPaid(u.id, y, m));
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير ${MN[m - 1]} ${y}</h3>
   ${can("export_share") ? `<button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير كصورة</button>` : ''}</div>
   <div class="sg">
@@ -47,18 +51,18 @@ function gMon(e) {
     <div class="sc"><span class="sl">نسبة التحصيل</span><span class="sv">${activeMembers().length ? Math.round(paidCount(y, m) / activeMembers().length * 100) : 0}%</span></div>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px">
-    <div><h4 style="font-size:13px;font-weight:600;color:var(--success);margin-bottom:6px">دفعوا (${mc.length})</h4>
-    ${mc.map(c => { const u = U.find(x => x.id === c.memberId); return `<div style="padding:3px 0;font-size:12px">${esc(u ? u.name : "—")}</div>`; }).join("") || '<div style="font-size:12px;color:var(--text-sec)">—</div>'}</div>
+    <div><h4 style="font-size:13px;font-weight:600;color:var(--success);margin-bottom:6px">دفعوا (${memberCos(mc).length})</h4>
+    ${memberCos(mc).map(c => { return `<div style="padding:3px 0;font-size:12px">${esc(payer(c))}</div>`; }).join("") || '<div style="font-size:12px;color:var(--text-sec)">—</div>'}</div>
     <div><h4 style="font-size:13px;font-weight:600;color:var(--danger);margin-bottom:6px">لم يدفعوا (${unpaid.length})</h4>
-    ${unpaid.map(u => `<div style="padding:3px 0;font-size:12px">${esc(u.name)}</div>`).join("") || '<div style="font-size:12px;color:var(--success)">الكل دفع</div>'}</div>
-  </div></div>`;
+    ${unpaid.map(u => { const p = paidSum(u.id, y, m); return `<div style="padding:3px 0;font-size:12px">${esc(u.name)}${p ? ` (جزئي، المتبقي ${fm(A - p)})` : ""}</div>`; }).join("") || '<div style="font-size:12px;color:var(--success)">الكل دفع</div>'}</div>
+  </div>${otherBox(mc, true)}</div>`;
 }
 function rAnn() {
-  hideRptGrid();
+  lastRpt = rAnn; hideRptGrid();
   const sy = Q("#rptYear") ? +Q("#rptYear").value : nw().y;
   const yc = CO.filter(c => c.year === sy), ye = EX.filter(e => inY(e.date, sy));
   const tI = yc.reduce((s, c) => s + c.amount, 0), tO = ye.reduce((s, e) => s + e.amount, 0);
-  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => (ymd(e.date) || {}).m === m); bd.push({ mo: MN[m - 1], ci: mc.reduce((s, c) => s + c.amount, 0), co: me.reduce((s, e) => s + e.amount, 0), pc: mc.length }); }
+  const bd = []; for (let m = 1; m <= 12; m++) { const mc = yc.filter(c => c.month === m), me = ye.filter(e => (ymd(e.date) || {}).m === m); bd.push({ mo: MN[m - 1], ci: mc.reduce((s, c) => s + c.amount, 0), co: me.reduce((s, e) => s + e.amount, 0), pc: memberCos(mc).length }); }
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير السنوي ${sy}</h3>
   ${can("export_share") ? `<button class="btn bg bsm" onclick="exportAnnual(${sy})">📥 تصدير كصورة</button>` : ''}</div>
   <div class="sg">
@@ -68,10 +72,10 @@ function rAnn() {
     <div class="sc"><span class="sl">المتوقع</span><span class="sv">${fm(activeMembers().length * A * 12)}</span></div>
   </div>
   <div class="tw"><table><thead><tr><th>الشهر</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمون</th></tr></thead>
-  <tbody>${bd.map(b => `<tr><td style="font-weight:600">${b.mo}</td><td style="color:var(--success)">${fm(b.ci)}</td><td style="color:var(--danger)">${fm(b.co)}</td><td>${fm(b.ci - b.co)}</td><td>${b.pc}/${activeMembers().length}</td></tr>`).join("")}</tbody></table></div></div>`;
+  <tbody>${bd.map(b => `<tr><td style="font-weight:600">${b.mo}</td><td style="color:var(--success)">${fm(b.ci)}</td><td style="color:var(--danger)">${fm(b.co)}</td><td>${fm(b.ci - b.co)}</td><td>${b.pc}/${activeMembers().length}</td></tr>`).join("")}</tbody></table></div>${otherBox(yc, true)}</div>`;
 }
 function rGen() {
-  hideRptGrid();
+  lastRpt = rGen; hideRptGrid();
   const tI = CO.reduce((s, c) => s + c.amount, 0), tO = EX.reduce((s, e) => s + e.amount, 0);
   const yd = YEARS.filter(y => CO.some(c => c.year === y) || EX.some(e => inY(e.date, y)));
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">التقرير العام الشامل</h3>
@@ -84,6 +88,6 @@ function rGen() {
   </div>
   ${yd.length ? `<div class="tw"><table><thead><tr><th>السنة</th><th>الوارد</th><th>الصادر</th><th>الصافي</th><th>المساهمات</th></tr></thead>
   <tbody>${yd.map(y => { const yc = CO.filter(c => c.year === y), ye = EX.filter(e => inY(e.date, y)); const yi = yc.reduce((s, c) => s + c.amount, 0), yo = ye.reduce((s, e) => s + e.amount, 0);
-      return `<tr><td style="font-weight:600">${y}</td><td style="color:var(--success)">${fm(yi)}</td><td style="color:var(--danger)">${fm(yo)}</td><td>${fm(yi - yo)}</td><td>${yc.length}</td></tr>`; }).join("")}</tbody></table></div>`
-      : '<div class="empty">لا توجد بيانات</div>'}</div>`;
+      return `<tr><td style="font-weight:600">${y}</td><td style="color:var(--success)">${fm(yi)}</td><td style="color:var(--danger)">${fm(yo)}</td><td>${fm(yi - yo)}</td><td>${shown(yc).length}</td></tr>`; }).join("")}</tbody></table></div>`
+      : '<div class="empty">لا توجد بيانات</div>'}${otherBox(CO, true)}</div>`;
 }

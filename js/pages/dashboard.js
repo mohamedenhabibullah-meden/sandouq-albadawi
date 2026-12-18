@@ -3,9 +3,9 @@ function pgD() {
   const { y, m } = nw(), b = bal(), tc = tCo(), te = tEx();
   const act = activeMembers(), pc = paidCount(y, m);
   const rate = act.length ? Math.round(pc / act.length * 100) : 0;
-  const late = act.reduce((t, u) => t + getArr(u.id).filter(x => x.year === y).length, 0) * A;
+  const late = act.reduce((t, u) => t + due(getArr(u.id).filter(x => x.year === y)), 0);
   const ae = EM.filter(e => e.status === "active");
-  const rc = [...CO].filter(c => c && c.memberId).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
+  const rc = shown(CO).filter(c => c && c.memberId).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
   const re = [...EX].filter(e => e && e.desc !== undefined).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 5);
   const connStatus = API_URL ? '<span class="badge b-s">متصل بـ Google Sheets</span>' : '<span class="badge b-w">وضع محلي</span>';
   return `<div class="mh"><h1>لوحة التحكم</h1><div style="display:flex;gap:8px;align-items:center"><span class="chip">${MN[m - 1]} ${y}</span>${connStatus}</div></div>
@@ -16,13 +16,13 @@ function pgD() {
     ${kpi("d", "⬆️", "إجمالي الصادر", fm(te), C)}
     ${kpi("n", "👥", "الأعضاء الفعّالون", String(act.length), "")}
     ${kpi(rate >= 80 ? "s" : rate >= 50 ? "w" : "d", "📈", "تحصيل " + MN[m - 1], rate + "%", pc + "/" + act.length, rate)}
-    ${kpi(late > 0 ? "d" : "s", "⏰", "متأخرات " + y, fm(late), C, null, "go('rpt');setTimeout(rArr,60)")}
+    ${kpi(late > 0 ? "d" : "s", "⏰", "متأخرات " + y, fm(late), C, null, can("view_rpt") ? "go('rpt');setTimeout(rArr,60)" : "")}
   </div>
   ${dashChart(y)}
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
     <div class="card"><h3 style="font-size:14px;font-weight:600;margin-bottom:12px">آخر المساهمات</h3>
     ${rc.length ? `<div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th></tr></thead>
-    <tbody>${rc.map(c => { const u = U.find(x => x.id === c.memberId); return `<tr><td>${esc(u ? u.name : "—")}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td></tr>`; }).join("")}</tbody></table></div>` : '<div class="empty">لا توجد مساهمات</div>'}</div>
+    <tbody>${rc.map(c => { return `<tr><td>${esc(payer(c))}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td></tr>`; }).join("")}</tbody></table></div>` : '<div class="empty">لا توجد مساهمات</div>'}</div>
     <div class="card"><h3 style="font-size:14px;font-weight:600;margin-bottom:12px">آخر المصروفات</h3>
     ${re.length ? `<div class="tw"><table><thead><tr><th>الوصف</th><th>المبلغ</th><th>التاريخ</th></tr></thead>
     <tbody>${re.map(e => `<tr><td>${esc(e.desc)}</td><td>${fm(e.amount)}</td><td>${esc(e.date || "—")}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">لا توجد مصروفات</div>'}</div>

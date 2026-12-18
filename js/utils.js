@@ -52,6 +52,7 @@ function paLocal() { sv("users", U); sv("contribs", CO); sv("committees", CM); s
    حذفناه محلياً يعود من النسخة البعيدة. نحفظ معرّفات المحذوفات ونستبعدها عند الدمج. */
 let TOMB = new Set(safeArr(ld("tomb", [])));
 function tomb(id) { TOMB.add(id); sv("tomb", [...TOMB]); }
+function untomb(ids) { ids.forEach(id => TOMB.delete(id)); sv("tomb", [...TOMB]); }
 function notTomb(arr) { return safeArr(arr).filter(x => !(x && TOMB.has(x.id))); }
 
 /* ===== كلمات المرور: PBKDF2-SHA256 بملح عشوائي لكل مستخدم، صيغة p1$salt$hash ===== */
@@ -112,6 +113,6 @@ function remindWA(uid) {
   if (!ph) { toast("لا يوجد رقم هاتف لهذا العضو", "err"); return; }
   const ar = getArr(uid); if (!ar.length) { toast("لا توجد متأخرات لهذا العضو", "ok"); return; }
   const list = ar.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (ar.length > 6 ? "..." : "");
-  const msg = `السلام عليكم ${u.name}،\nتذكير ودّي من صندوق أسرة البدوي: عليكم ${ar.length} شهر متأخر (${fm(ar.length * A)} ${C}): ${list}.\nجزاكم الله خيراً.`;
+  const msg = `السلام عليكم ${u.name}،\nتذكير ودّي من صندوق أسرة البدوي: عليكم ${ar.length} شهر متأخر (${fm(due(ar))} ${C}): ${list}.\nجزاكم الله خيراً.`;
   window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(msg), "_blank");
 }

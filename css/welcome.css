@@ -38,3 +38,5 @@
 .w-footer{text-align:center;padding-top:16px;font-size:13px;color:rgba(255,255,255,.5);border-top:1px solid rgba(255,255,255,.08)}
 @keyframes wFadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:600px){.w-container{padding:40px 16px 32px}.w-section{padding:20px}.w-btn{padding:12px 32px;font-size:15px}.w-logo{font-size:48px}}
+.login-back{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:8px;color:#fff;font-family:var(--font);font-size:12px;padding:5px 12px;cursor:pointer}
+.login-back:hover{background:rgba(255,255,255,.22)}

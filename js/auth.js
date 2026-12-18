@@ -3,12 +3,15 @@
 
 let cu = null;
 
-function openLogin() { Q("#WS").style.display = "none"; Q("#LS").style.display = "flex"; }
+function openLogin(fromHistory) { if (!fromHistory) history.pushState({ login: true }, ""); Q("#WS").style.display = "none"; Q("#LS").style.display = "flex"; }
+function backToWelcome(fromHistory) {
+  if (!fromHistory && history.state && history.state.login) { history.back(); return; }
+  Q("#LS").style.display = "none"; Q("#le").style.display = "none"; Q("#WS").style.display = "block"; }
 
 async function login(e) {
   e.preventDefault();
   const un = Q("#lu").value.trim(), pw = Q("#lp").value;
-  const u = U.find(x => x.username === un);
+  const u = U.find(x => x.username === un && !isDeleted(x));
   const ok = !!u && u.active !== false && await checkPw(pw, u.password);
   if (!ok) { Q("#le").style.display = "block"; return; }
   cu = u; sv("session", u.id); enterApp();
@@ -20,9 +23,10 @@ function enterApp() {
   Q("#LS").style.display = "none"; Q("#app").hidden = false;
   Q("#ui").textContent = cu.name; Q("#rbdg").textContent = RN[cu.role] || "عضو";
   Q("#sbAv").textContent = cu.name.charAt(0);
+  const rb = Q('.ni[data-p="rpt"]'); if (rb) rb.hidden = !can("view_rpt");
   Q("#adnav").innerHTML = cu.role === "admin" ? `<div class="ns">إدارة النظام</div><button class="ni" data-p="usr" onclick="go('usr')"><span class="ni-icon">⚙️</span>إدارة المستخدمين</button><button class="ni" data-p="log" onclick="go('log')"><span class="ni-icon">🕘</span>سجل النشاط</button>` : "";
   Q("#stmtnav").innerHTML = can("view_stmt") ? `<button class="ni" data-p="stmt" onclick="go('stmt')"><span class="ni-icon">📒</span>سجل المساهمين</button>` : "";
-  go("dash");
+  navReset(); go("dash");
   migratePasswords();
 }
 
@@ -48,5 +52,5 @@ async function sPw(e) {
   if (a.length < 6) { toast("كلمة المرور قصيرة (6 أحرف على الأقل)", "err"); return; }
   if (a !== b) { toast("كلمتا المرور غير متطابقتين", "err"); return; }
   if (a === "1234") { toast("اختر كلمة مرور غير الافتراضية", "err"); return; }
-  cu.password = await makePw(a); pa(); cM(); toast("تم تغيير كلمة المرور", "ok");
+  const hash = await makePw(a); cu.password = hash; stampEdit(cu); pa(); /* cu قد يتبدّل أثناء الانتظار */ cM(); toast("تم تغيير كلمة المرور", "ok");
 }

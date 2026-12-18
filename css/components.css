@@ -84,3 +84,8 @@ tbody tr:hover{background:var(--bg-raised)}
 .kbar{height:4px;border-radius:4px;background:var(--bg-raised);overflow:hidden;margin-top:4px}.kbar i{display:block;height:100%;background:var(--k);border-radius:4px}
 @media(min-width:600px){.kp{grid-template-columns:repeat(3,1fr);gap:10px}}
 @media(min-width:1000px){.kp{grid-template-columns:repeat(6,1fr)}.kc{padding:12px}.kv{font-size:19px}}
+
+/* عمود الإجراءات يبقى ظاهراً ولو كان الجدول أعرض من الشاشة */
+.act{white-space:nowrap}
+td.act,th.act{position:sticky;left:0;background:var(--bg-card)}
+@media(max-width:600px){td.act .btn{display:flex;margin:3px 0;justify-content:center;width:100%}}

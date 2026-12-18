@@ -5,11 +5,11 @@ function pgLog() {
   if (!can("view_log")) return denied();
   const nm = id => { const u = U.find(x => x.id === id); return u ? u.name : (id === "system" ? "النظام" : "—"); };
   const ev = [];
-  CO.forEach(c => ev.push({ t: "مساهمة", d: `${nm(c.memberId)} — ${MN[c.month - 1]} ${c.year} (${fm(c.amount)})`, by: c.by, at: c.date || "", up: c }));
+  shown(CO).forEach(c => ev.push({ t: "مساهمة", d: `${payer(c)} — ${MN[c.month - 1]} ${c.year} (${fm(c.amount)})`, by: c.by, at: c.date || "", up: c }));
   EX.forEach(e => ev.push({ t: "مصروف", d: `${e.desc} (${fm(e.amount)})`, by: e.by, at: e.date || "", up: e }));
   EM.forEach(e => ev.push({ t: "حالة مستعجلة", d: e.title, by: e.by, at: e.date || "", up: e }));
   MT.forEach(m => ev.push({ t: "اجتماع", d: m.title, by: m.by, at: m.date || "", up: m }));
-  U.forEach(u => ev.push({ t: "عضو", d: u.name, by: "", at: u.joinDate || "", up: u }));
+  U.filter(u => !isDeleted(u)).forEach(u => ev.push({ t: "عضو", d: u.name, by: "", at: u.joinDate || "", up: u }));
   const rows = [];
   ev.forEach(x => {
     rows.push({ t: x.t, d: x.d, who: nm(x.by), at: x.at, k: "إضافة" });

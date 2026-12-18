@@ -32,7 +32,7 @@ await ok("المتأخرات: عضو انضم هذا الشهر بلا دفع = 
 await ok("الرصيد = الوارد - الصادر", () => { run(`EX.push({id:"e",amount:400})`); assert.strictEqual(run(`bal()`), 600); });
 await ok("الحذف لا يعود بعد الدمج مع نسخة الخادم", () => {
   run(`tomb("e"); EX = EX.filter(e => e.id !== "e")`);
-  assert.strictEqual(run(`mergeById(notTomb([{id:"e",amount:400},{id:"n",amount:1}]), EX).map(x => x.id).join()`), "n");
+  assert.strictEqual(run(`mergeKind("expenses", [{id:"e",amount:400},{id:"n",amount:1}], EX).map(x => x.id).join()`), "n");
 });
 await ok("كلمة المرور: تجزئة وتحقق وترحيل", async () => {
   run(`U[0].password = "1234"`); await run(`migratePasswords()`);
@@ -72,7 +72,7 @@ await ok("المتأخرات: تاريخ انضمام فارغ أو تالف ل�
   run(`U = U.filter(u => u.id !== "z" && u.id !== "y")`);
 });
 await ok("مبلغ المتأخرات = عدد الأشهر × الاشتراك", () => {
-  assert.strictEqual(run(`getArr("b").length * A`), monthsSince(2026, 3) * 1000);
+  assert.strictEqual(run(`due(getArr("b"))`), monthsSince(2026, 3) * 1000);
 });
 await ok("نسبة التحصيل: مساهمات مكررة لنفس العضو تُحسب مرة واحدة", () => {
   resetData();
@@ -130,5 +130,131 @@ await ok("تقدّم الحالة المستعجلة: نسبة المجموع م
   const html = run(`pgEm()`);
   assert.ok(html.includes("width:100%") && !html.includes("width:130%"));
 });
+await ok("الترتيب: المنتظم فوق المتأخر، والأقل تأخراً أولاً", () => {
+  resetData();
+  run(`cu = {id:"a", role:"admin"}; CM = []; const n = nw(); getArr("b").forEach(x => CO.push({id:"k"+x.year+x.month,memberId:"b",amount:1000,...x}))`);
+  assert.strictEqual(run(`memberList().map(u => u.id).join()`), "b,c,a,d");
+});
+await ok("حذف العضو: يختفي من القوائم وتبقى مساهماته والرصيد", () => {
+  const before = run(`bal()`);
+  run(`confirm = () => true; alert = () => {}; go = () => {}; CM = [{id:"c1",name:"ل",members:["b","c"]}]; deleteMember("b")`);
+  assert.strictEqual(run(`memberList().map(u => u.id).join()`), "c,a,d");
+  assert.strictEqual(run(`bal()`), before); assert.strictEqual(run(`U.find(u => u.id === "b").name`), "ب");
+  assert.strictEqual(run(`CM[0].members.join()`), "c");
+  run(`deleteMember("a")`); assert.ok(run(`memberList().some(u => u.id === "a")`), "لا يحذف حسابه");
+});
+await ok("مساهمة أخرى: تدخل الرصيد ولا تُحسب لعضو", () => {
+  resetData();
+  const before = run(`getArr("a").length`);
+  run(`CO.push({id:"o",memberId:"other:لوحة",year:${NOW.y},month:${NOW.m},amount:700})`);
+  assert.strictEqual(run(`bal()`), 700); assert.strictEqual(run(`getArr("a").length`), before);
+  assert.strictEqual(run(`paidCount(${NOW.y}, ${NOW.m})`), 0); assert.strictEqual(run(`memberCos(CO).length`), 0);
+  assert.strictEqual(run(`payer(CO[0])`), "أخرى: لوحة");
+});
+await ok("المحذوف لا يظهر في أي صفحة، والرصيد ثابت", () => {
+  resetData();
+  run(`U[1].name = "محذوف_للاختبار"; U[1].role = "deleted"; U[1].active = false; cu = {id:"a", role:"admin"}; CM = [];
+    CO = [{id:"1",memberId:"b",year:${NOW.y},month:${NOW.m},amount:1000,date:td()}];
+    EM = [{id:"e",title:"ح",status:"active",target:10,don:[{mid:"b",amount:5}]}]; MT = [{id:"m",title:"ج",mc:[{mid:"b",amount:5}]}]`);
+  for (const p of ["pgD", "pgM", "pgEm", "pgMt", "pgStmt", "pgLog", "pgU"]) assert.ok(!run(`${p}()`).includes("محذوف_للاختبار"), p);
+  assert.strictEqual(run(`activeMembers().length`), 2); assert.strictEqual(run(`shown(CO).length`), 0);
+  assert.strictEqual(run(`memberCos(CO).length`), 0); assert.strictEqual(run(`bal()`), 1000);
+});
+/* ===== المزامنة: خادم وهمي وجهازان، بلا أي شبكة حقيقية ===== */
+const server = { data: null, down: false, reject: false };
+function device() {
+  const st = {}, els = {}, mk = () => ({ ...el, innerHTML: "", value: "", textContent: "", style: {}, classList: el.classList, appendChild() {}, remove() {}, insertAdjacentHTML() {} });
+  const q = s => els[s] || (els[s] = mk());
+  const c = { console: { log() {}, error() {} }, Date, TextEncoder, crypto: ctx.crypto, matchMedia: ctx.matchMedia, addEventListener() {}, setTimeout: () => 0,
+    history: { pushState() {}, replaceState() {} }, innerWidth: 1200, confirm: () => true, alert() {},
+    fetch: async (u, o) => {
+      if (server.down) throw new Error("offline");
+      if (String(u).includes("save")) { if (!server.reject) server.data = JSON.parse(o.body); return { json: async () => ({ success: !server.reject }) }; }
+      return { json: async () => ({ success: true, data: JSON.parse(JSON.stringify(server.data || {})) }) };
+    },
+    localStorage: { getItem: k => st[k] ?? null, setItem: (k, v) => st[k] = String(v), removeItem: k => delete st[k] },
+    document: { querySelector: q, getElementById: s => q("#" + s), querySelectorAll: () => [], createElement: mk, body: { appendChild() {} }, documentElement: { setAttribute() {}, getAttribute() {} } } };
+  c.window = c; vm.createContext(c);
+  for (const f of files) vm.runInContext(src[f], c, { filename: f });
+  return { run: x => vm.runInContext(x, c), q };
+}
+const settle = async d => { for (let i = 0; i < 500; i++) { await new Promise(r => setImmediate(r)); if (!d.run("saving || migrating")) return; } };
+const fresh = () => {
+  server.down = server.reject = false;
+  server.data = { users: [
+      { id: "u1", name: "مسؤول", username: "adm", password: "secret99", role: "admin", joinDate: "2026-01-01", active: true },
+      { id: "u2", name: "تنفيذ", username: "ex", password: "x", role: "execution", joinDate: "2026-01-01", active: true },
+      { id: "u3", name: "عضو", username: "m", password: "x", role: "member", phone: "22200000", joinDate: "2025-01-01", active: true }],
+    contribs: [{ id: "k1", memberId: "u3", year: 2026, month: 1, amount: 1000 }], expenses: [{ id: "e1", desc: "d", amount: 500, date: "2026-02-01" }],
+    committees: [{ id: "c1", name: "ل", members: [] }], emergencies: [], meetings: [] };
+};
+const open = async () => { const d = device(); await d.run("initApp()"); await settle(d); return d; };
+const srvEx = id => server.data.expenses.find(e => e.id === id);
+
+await ok("جهاز جديد بلا اتصال: لا بيانات افتراضية ولا دخول، والخادم سليم", async () => {
+  fresh(); server.down = true; const a = await open();
+  assert.strictEqual(a.run("U.length"), 0);
+  server.down = false; await a.run("saveToSheets()");
+  assert.strictEqual(server.data.contribs.length, 1); assert.strictEqual(server.data.users[0].password, "secret99");
+});
+await ok("جهاز بنسخة قديمة لا يمحو تعديل غيره", async () => {
+  fresh(); const a = await open(), b = await open();
+  a.run("EX[0].amount = 900"); await a.run("saveToSheets()");
+  b.run("EX.push({id:'e2',desc:'z',amount:1,date:'2026-03-01'})"); await b.run("saveToSheets()");
+  assert.strictEqual(srvEx("e1").amount, 900); assert.ok(srvEx("e2"));
+});
+await ok("المحذوف من جهاز لا يعيده جهاز آخر", async () => {
+  fresh(); const a = await open(), b = await open();
+  a.run("tomb('e1'); EX = []"); await a.run("saveToSheets()"); await b.run("saveToSheets()");
+  assert.strictEqual(server.data.expenses.length, 0); assert.strictEqual(b.run("EX.length"), 0);
+});
+await ok("تعديل بلا اتصال يبقى بعد إعادة التحميل ويصل للخادم", async () => {
+  fresh(); const a = await open(); server.down = true;
+  a.run("CO.push({id:'off',memberId:'u3',year:2026,month:2,amount:1000})"); await a.run("saveToSheets()");
+  server.down = false; await a.run("loadFromSheets()"); await settle(a);
+  assert.ok(server.data.contribs.some(c => c.id === "off"));
+});
+await ok("رفض الخادم للحفظ يُظهر تنبيهاً", async () => {
+  fresh(); const a = await open(); server.reject = true; a.run("toast = m => { globalThis.T = m }");
+  a.run("EX[0].amount = 1"); await a.run("saveToSheets()"); assert.ok(a.run("globalThis.T"));
+});
+await ok("استعادة عنصر سبق حذفه تبقى بعد إعادة التحميل", async () => {
+  fresh(); const a = await open(); a.run("tomb('e1'); EX = []"); await a.run("saveToSheets()");
+  a.run("untomb(['e1']); EX = [{id:'e1',desc:'d',amount:500,date:'2026-02-01'}]"); await a.run("saveToSheets()"); await a.run("loadFromSheets()");
+  assert.ok(a.run("EX.some(e => e.id === 'e1')"));
+});
+await ok("إعادة ترتيب الحقول لا تُعدّ تعديلاً", async () => {
+  fresh(); const a = await open();
+  a.run("EX[0] = {date: EX[0].date, amount: EX[0].amount, desc: EX[0].desc, id: EX[0].id}"); assert.ok(!a.run("hasDirty()"));
+});
+await ok("لجنة التنفيذ لا تعدّل المسؤول ولا ترقّي إلى مسؤول", async () => {
+  fresh(); const a = await open(); a.run("cu = U.find(u => u.id === 'u2')");
+  const fill = o => Object.entries(o).forEach(([k, v]) => a.q(k).value = v);
+  fill({ "#mu": "adm", "#mn": "x", "#mp": "hijack1", "#mh": "", "#mj": "2026-01-01", "#mr": "admin" });
+  await a.run("uM({preventDefault(){}}, 'u1')"); await a.run("uM({preventDefault(){}}, 'u3')");
+  assert.strictEqual(a.run("U.find(u => u.id === 'u1').password"), "secret99");
+  assert.strictEqual(a.run("U.find(u => u.id === 'u3').role"), "member");
+});
+await ok("العضو العادي لا يرى الهواتف ولا التقارير", async () => {
+  fresh(); const a = await open(); a.run("cu = U.find(u => u.id === 'u3')");
+  assert.ok(!a.run("pgM()").includes("22200000")); assert.ok(a.run("pgR()").includes("غير مصرح"));
+});
+await ok("اسم فيه علامة اقتباس لا يدخل في onclick", async () => {
+  fresh(); const a = await open();
+  a.run(`cu = U[0]; U[2].name = "a');alert(1);//"; stmtUid = "u3"; stmtYear = 2026; exportStatement()`);
+  const h = a.q("#mdb").innerHTML; assert.ok(h.includes("captureAndShare(this.dataset.t)") && !/onclick="[^"]*alert/.test(h));
+});
+await ok("تصدير المتأخرات يطابق السنة المعروضة", async () => {
+  fresh(); const a = await open(); a.run("cu = U[0]; exportArrears(2026)");
+  const want = a.run("fm(activeMembers().reduce((t, u) => t + due(getArr(u.id).filter(x => x.year === 2026)), 0))");
+  assert.ok(a.q("#mdb").innerHTML.includes(">" + want + " أوقية<"));
+});
+await ok("الدفع الجزئي: الشهر غير مدفوع والمتبقي دَين", async () => {
+  fresh(); const a = await open(); a.run("CO = [{id:'p',memberId:'u3',year:2025,month:1,amount:400}]");
+  assert.strictEqual(a.run("getArr('u3')[0].due"), 600);
+  assert.strictEqual(a.run("stmtRows(U[2], 2025)[0].st"), "partial");
+  a.run("CO.push({id:'q',memberId:'u3',year:2025,month:1,amount:600})"); assert.ok(a.run("isPaid('u3', 2025, 1)"));
+});
+
 console.log(fails ? `\nفشل ${fails}` : "\nكل الاختبارات نجحت"); process.exit(fails ? 1 : 0);
 })();

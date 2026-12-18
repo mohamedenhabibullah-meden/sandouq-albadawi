@@ -2,7 +2,16 @@
 /* التنقل بين الصفحات والنوافذ المنبثقة */
 
 let cp = "dash";
+/* التنقل مسجَّل في سجل المتصفح، فيعمل زر الرجوع في الهاتف مثل زر «رجوع» داخل الصفحة.
+   navS يميّز جلسة الدخول الحالية، و navD عدد الصفحات التي يمكن الرجوع إليها. */
+let navS = 0, navD = 0;
+function navState() { return { s: navS, d: navD, p: cp }; }
+function navReset() { navS = Date.now(); navD = 0; cp = "dash"; history.replaceState(navState(), ""); }
 function go(p) {
+  if (p !== cp) { cp = p; navD++; history.pushState(navState(), ""); }
+  render(p);
+}
+function render(p) {
   cp = p; document.querySelectorAll(".ni").forEach(el => el.classList.toggle("active", el.dataset.p === p));
   const pg = { dash: pgD, mem: pgM, con: pgC, exp: pgE, com: pgCm, emg: pgEm, mtg: pgMt, acc: pgAcc, stmt: pgStmt, log: pgLog, rpt: pgR, usr: pgU };
   const mc = Q("#mc");
@@ -16,9 +25,19 @@ function go(p) {
   if (!mc.innerHTML || mc.innerHTML.trim() === "") {
     mc.innerHTML = '<div class="card" style="margin:20px;padding:24px"><p>تعذر عرض المحتوى</p></div>';
   }
+  if (navD) mc.insertAdjacentHTML("afterbegin", '<button type="button" class="btn bg bsm btn-back" onclick="goBack()">→ رجوع</button>');
   if (p === "con") setTimeout(fCon, 30);
   if (innerWidth < 769) tSb(false);
 }
+function goBack() { history.back(); }
+function onNavBack(e) {
+  const st = e.state;
+  if (!cu) { if (st && st.login) openLogin(true); else backToWelcome(true); return; }
+  if (!Q("#mdl").hidden) { history.pushState(navState(), ""); if (!modalLock) cM(); return; } /* الرجوع يغلق النافذة أولاً */
+  if (!st || st.s !== navS) { history.back(); return; } /* تخطّي ما قبل الدخول الحالي */
+  navD = st.d; render(st.p);
+}
+addEventListener("popstate", onNavBack);
 function tSb(f) { const sb = Q("#sb"), ov = Q("#ov"); const o = typeof f === "boolean" ? f : !sb.classList.contains("open"); sb.classList.toggle("open", o); ov.classList.toggle("show", o); }
 let modalLock = false;
 function oM(h) { modalLock = false; const b = Q("#mdb"); b.innerHTML = h; b.classList.toggle("wide", !!b.querySelector("#rptCapture")); Q("#mdl").hidden = false; }
