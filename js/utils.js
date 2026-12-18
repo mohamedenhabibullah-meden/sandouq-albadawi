@@ -35,6 +35,8 @@ function fixUser(u) {
   const fixed = Object.assign({ password: "1234", phone: "", joinDate: "2026-01-01", role: "member" }, u);
   /* عضو معطّل (active:false) بدل حذفه فعلياً، حتى تبقى مساهماته وسجلّه محفوظين */
   if (fixed.active === undefined) fixed.active = true;
+  /* الخادم لا يحفظ حقل active، فالدور "deleted" هو ما يبقى بعد التحميل */
+  if (fixed.role === "deleted") fixed.active = false;
   return fixed;
 }
 
@@ -106,6 +108,12 @@ function fRows(inp, scope) {
 }
 function searchBox(scope, ph) { return `<input type="search" placeholder="${ph || "بحث..."}" oninput="fRows(this,'${scope}')" class="sel" style="min-width:160px">`; }
 
+/* علامة "فُتح التذكير": تُحفظ على هذا الجهاز فقط (لا تتزامن)، ولا يمكن للتطبيق معرفة إن أُرسلت الرسالة فعلاً */
+function remindedOn(uid) { return (ld("reminded", {}) || {})[uid] || ""; }
+function markReminded(uid) { const r = ld("reminded", {}) || {}; r[uid] = td(); sv("reminded", r); }
+/* هل فُتح تذكير هذا العضو في الشهر الحالي؟ */
+function remindedThisMonth(uid) { const d = ymd(remindedOn(uid)), n = nw(); return !!d && d.y === n.y && d.m === n.m; }
+
 /* تذكير واتساب لعضو متأخر */
 function remindWA(uid) {
   const u = U.find(x => x.id === uid); if (!u) return;
@@ -113,6 +121,15 @@ function remindWA(uid) {
   if (!ph) { toast("لا يوجد رقم هاتف لهذا العضو", "err"); return; }
   const ar = getArr(uid); if (!ar.length) { toast("لا توجد متأخرات لهذا العضو", "ok"); return; }
   const list = ar.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (ar.length > 6 ? "..." : "");
-  const msg = `السلام عليكم ${u.name}،\nتذكير ودّي من صندوق أسرة البدوي: عليكم ${ar.length} شهر متأخر (${fm(due(ar))} ${C}): ${list}.\nجزاكم الله خيراً.`;
+  const msg = `السلام عليكم ${u.name}،\nتذكير ودّي من صندوق أسرة أهل البدوي: عليكم ${ar.length} شهر متأخر، بمبلغ ${due(ar)} (${C}): ${list}.\nجزاكم الله خيراً.`;
   window.open("https://wa.me/" + ph + "?text=" + encodeURIComponent(msg), "_blank");
+  markReminded(uid);
+  if (typeof cp !== "undefined" && cp === "rpt" && Q("#rpt") && Q("#rpt").innerHTML.includes("تقرير المتأخرات")) rArr();
+}
+/* يفتح تذكير أول متأخر لم يُذكَّر هذا الشهر (ممن لديهم رقم) */
+function remindNext() {
+  const sy = Q("#rptYear") ? +Q("#rptYear").value : nw().y;
+  const next = activeMembers().find(u => u.phone && !remindedThisMonth(u.id) && getArr(u.id).some(x => x.year === sy));
+  if (!next) { toast("تم فتح تذكير كل المتأخرين هذا الشهر", "ok"); return; }
+  remindWA(next.id);
 }

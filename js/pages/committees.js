@@ -3,7 +3,7 @@ function pgCm() {
   return `<div class="mh"><h1>اللجان</h1></div>
   <div class="com-grid">
   ${CM.map(c => {
-    const ms = c.members.map(mid => U.find(u => u.id === mid)).filter(Boolean);
+    const ms = c.members.map(mid => U.find(u => u.id === mid)).filter(u => u && !isDeleted(u));
     return `<div class="card"><h3 style="font-size:15px;font-weight:700;color:var(--accent);margin-bottom:4px">${esc(c.name)}</h3>
   <p style="font-size:12px;color:var(--text-sec);margin-bottom:14px">${esc(c.desc)}</p>
   <div style="font-size:12px;font-weight:600;margin-bottom:8px">الأعضاء (${ms.length})</div>

@@ -79,8 +79,8 @@ tbody tr:hover{background:var(--bg-raised)}
 .ki{flex:none;width:36px;height:36px;border-radius:10px;background:var(--kl);display:flex;align-items:center;justify-content:center;font-size:17px}
 .kb{min-width:0;flex:1}
 .kl{font-size:11px;color:var(--text-sec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kv{font-size:17px;font-weight:700;color:var(--k);font-variant-numeric:tabular-nums;line-height:1.35;white-space:nowrap}
-.kv small{font-size:10px;font-weight:500;color:var(--text-sec)}
+.kv{font-size:17px;font-weight:700;color:var(--k);font-variant-numeric:tabular-nums;line-height:1.35}
+.kv small{font-size:10px;font-weight:500;color:var(--text-sec);white-space:nowrap;display:inline-block}
 .kbar{height:4px;border-radius:4px;background:var(--bg-raised);overflow:hidden;margin-top:4px}.kbar i{display:block;height:100%;background:var(--k);border-radius:4px}
 @media(min-width:600px){.kp{grid-template-columns:repeat(3,1fr);gap:10px}}
 @media(min-width:1000px){.kp{grid-template-columns:repeat(6,1fr)}.kc{padding:12px}.kv{font-size:19px}}
@@ -89,3 +89,6 @@ tbody tr:hover{background:var(--bg-raised)}
 .act{white-space:nowrap}
 td.act,th.act{position:sticky;left:0;background:var(--bg-card)}
 @media(max-width:600px){td.act .btn{display:flex;margin:3px 0;justify-content:center;width:100%}}
+
+/* أعمدة ثانوية تُخفى في الهاتف */
+@media(max-width:600px){.hm{display:none}}

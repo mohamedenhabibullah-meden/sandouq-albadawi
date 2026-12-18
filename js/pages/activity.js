@@ -3,7 +3,7 @@
    يعرض الإضافات والتعديلات؛ عمليات الحذف لا تُسجَّل لأن السجل المحذوف يختفي. */
 function pgLog() {
   if (!can("view_log")) return denied();
-  const nm = id => { const u = U.find(x => x.id === id); return u ? u.name : (id === "system" ? "النظام" : "—"); };
+  const nm = id => { const u = U.find(x => x.id === id); return u && !isDeleted(u) ? u.name : (id === "system" ? "النظام" : "—"); };
   const ev = [];
   shown(CO).forEach(c => ev.push({ t: "مساهمة", d: `${payer(c)} — ${MN[c.month - 1]} ${c.year} (${fm(c.amount)})`, by: c.by, at: c.date || "", up: c }));
   EX.forEach(e => ev.push({ t: "مصروف", d: `${e.desc} (${fm(e.amount)})`, by: e.by, at: e.date || "", up: e }));

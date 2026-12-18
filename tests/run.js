@@ -227,7 +227,7 @@ await ok("إعادة ترتيب الحقول لا تُعدّ تعديلاً", as
   fresh(); const a = await open();
   a.run("EX[0] = {date: EX[0].date, amount: EX[0].amount, desc: EX[0].desc, id: EX[0].id}"); assert.ok(!a.run("hasDirty()"));
 });
-await ok("لجنة التنفيذ لا تعدّل المسؤول ولا ترقّي إلى مسؤول", async () => {
+await ok("اللجنة التنفيذية لا تعدّل المسؤول ولا ترقّي إلى مسؤول", async () => {
   fresh(); const a = await open(); a.run("cu = U.find(u => u.id === 'u2')");
   const fill = o => Object.entries(o).forEach(([k, v]) => a.q(k).value = v);
   fill({ "#mu": "adm", "#mn": "x", "#mp": "hijack1", "#mh": "", "#mj": "2026-01-01", "#mr": "admin" });
@@ -247,13 +247,61 @@ await ok("اسم فيه علامة اقتباس لا يدخل في onclick", asy
 await ok("تصدير المتأخرات يطابق السنة المعروضة", async () => {
   fresh(); const a = await open(); a.run("cu = U[0]; exportArrears(2026)");
   const want = a.run("fm(activeMembers().reduce((t, u) => t + due(getArr(u.id).filter(x => x.year === 2026)), 0))");
-  assert.ok(a.q("#mdb").innerHTML.includes(">" + want + " أوقية<"));
+  assert.ok(a.q("#mdb").innerHTML.includes(">" + want + " أوقية قديمة<"));
 });
 await ok("الدفع الجزئي: الشهر غير مدفوع والمتبقي دَين", async () => {
   fresh(); const a = await open(); a.run("CO = [{id:'p',memberId:'u3',year:2025,month:1,amount:400}]");
   assert.strictEqual(a.run("getArr('u3')[0].due"), 600);
   assert.strictEqual(a.run("stmtRows(U[2], 2025)[0].st"), "partial");
   a.run("CO.push({id:'q',memberId:'u3',year:2025,month:1,amount:600})"); assert.ok(a.run("isPaid('u3', 2025, 1)"));
+});
+
+await ok("رسالة واتساب: المبلغ أرقام متصلة بلا فاصل آلاف", async () => {
+  fresh(); const a = await open();
+  a.run("cu = U[0]; U[2].joinDate = td(); CO = []; globalThis.open = u => { globalThis.W = u }; remindWA('u3')");
+  const msg = decodeURIComponent(a.run("globalThis.W").split("?text=")[1]);
+  assert.ok(msg.includes("1000 (أوقية قديمة)") && !msg.includes("\u202f"), msg);
+});
+
+await ok("خادم لا يحفظ active: المحذوف لا يُعدّ ولا يظهر بعد التحميل", async () => {
+  fresh(); server.data.users.forEach(u => delete u.active);
+  server.data.users.push({ id: "gone", name: "محذوف_تماما", username: "g", password: "x", role: "deleted", joinDate: "2025-01-01" });
+  server.data.committees[0].members = ["gone"];
+  const a = await open(); a.run("cu = U[0]");
+  assert.strictEqual(a.run("activeMembers().length"), 3);
+  for (const p of ["pgD", "pgM", "pgCm", "pgStmt", "pgLog", "pgU"]) assert.ok(!a.run(`${p}()`).includes("محذوف_تماما"), p);
+  a.run("exportArrears()"); assert.ok(!a.q("#mdb").innerHTML.includes("محذوف_تماما"));
+});
+
+await ok("ملخص المجموعة: أرقام صحيحة متصلة بلا أسماء", async () => {
+  fresh(); const a = await open(); a.run("cu = U[0]; CO.push({id:'s1',memberId:'u2',year:2026,month:1,amount:1000})");
+  const t = a.run("groupSummary(2026, 1)");
+  assert.ok(t.includes("ملخص يناير 2026") && t.includes("رصيد الصندوق: 1500 أوقية قديمة") && t.includes("وارد الشهر: 2000 أوقية قديمة"), t);
+  assert.ok(t.includes("دفع 2 من 3 عضواً (67%)") && t.includes("لم يدفع بعد: 1"), t);
+  assert.ok(!t.includes("\u202f") && !["مسؤول", "تنفيذ", "عضو\n"].some(n => t.includes(n)), t);
+});
+
+await ok("تذكير التالي: يتخطى من فُتح تذكيره ويعلّم ما أُرسل", async () => {
+  fresh(); const a = await open();
+  a.q("#rptYear").value = a.run("nw().y");
+  a.run(`cu = U[0]; U.forEach(u => { u.joinDate = td(); u.phone = u.id === "u1" ? "" : "2220000" + u.id.slice(1) }); CO = []; globalThis.opened = []; globalThis.open = u => opened.push(u); toast = m => { globalThis.T = m }`);
+  a.run("remindNext(); remindNext()"); assert.strictEqual(a.run("opened.length"), 2);
+  assert.ok(a.run("opened[0]").includes("wa.me/2220000" + "2") && a.run("opened[1]").includes("wa.me/2220000" + "3"));
+  assert.ok(a.run("remindedThisMonth('u2') && remindedThisMonth('u3') && !remindedThisMonth('u1')"));
+  a.run("remindNext()"); assert.strictEqual(a.run("opened.length"), 2); assert.ok(a.run("globalThis.T").includes("كل المتأخرين"));
+  a.run("U.forEach(u => u.role === 'admin' || (u.role = 'member')); cu = U[0]; rArr()");
+  const h = a.q("#rpt").innerHTML; assert.ok(h.includes("لا رقم") && h.includes("إعادة") && h.includes("✓ " + a.run("td()")));
+});
+
+await ok("الأسماء القديمة للجان تُعرض بالجديدة", async () => {
+  fresh(); server.data.committees = [{ id: "c2", name: "لجنة التنفيذ", desc: "متابعة الأحوال وإبلاغ لجنة التنفيذ", members: [] }, { id: "c3", name: "اللجنة الخارجية", members: [] }];
+  server.data.expenses[0].com = "لجنة التنفيذ"; server.data.meetings = [{ id: "m", title: "الاجتماع السنوي لأسرة البدوي 2026", mc: [] }];
+  const a = await open(), n = a.run("CM.map(c => c.name).join()");
+  assert.strictEqual(n, "اللجنة التنفيذية,لجنة الشؤون الخارجية");
+  assert.strictEqual(a.run("CM[0].desc"), "متابعة الأحوال وإبلاغ اللجنة التنفيذية");
+  assert.strictEqual(a.run("renameOld('اللجنة التنفيذية')"), "اللجنة التنفيذية");
+  assert.strictEqual(a.run("EX[0].com"), "اللجنة التنفيذية"); assert.ok(a.run("MT[0].title").includes("أسرة أهل البدوي"));
+  assert.ok(!a.run("hasDirty()"), "إعادة التسمية عند العرض لا تُعدّ تعديلاً");
 });
 
 console.log(fails ? `\nفشل ${fails}` : "\nكل الاختبارات نجحت"); process.exit(fails ? 1 : 0);

@@ -16,10 +16,9 @@ function fCon() {
   if (!Q("#cY") || !Q("#ct")) return; /* غادر المستخدم الصفحة قبل انتهاء المؤقّت */
   const y = +Q("#cY").value, m = +Q("#cM").value; let f = CO.filter(c => c.year === y); if (m > 0) f = f.filter(c => c.month === m); f.sort((a, b) => b.month - a.month);
   const t = f.reduce((s, c) => s + c.amount, 0);
-  const vis = shown(f), hid = t - vis.reduce((s, c) => s + c.amount, 0);
+  const vis = shown(f);
   Q("#ct").innerHTML = `<div class="sg"><div class="sc a"><span class="sl">إجمالي الفترة</span><span class="sv a">${fm(t)} ${C}</span></div>
   <div class="sc"><span class="sl">عدد المساهمات</span><span class="sv">${vis.length}</span></div></div>
-  ${hid ? `<p style="font-size:12px;color:var(--text-sec);margin-bottom:10px">الإجمالي يشمل ${fm(hid)} ${C} من أعضاء محذوفين.</p>` : ""}
   ${vis.length ? `<div class="card"><div class="tw"><table><thead><tr><th>العضو</th><th>الشهر</th><th>المبلغ</th><th>تاريخ الدفع</th><th class="act">إجراءات</th></tr></thead>
   <tbody>${vis.map(c => { return `<tr><td>${esc(payer(c))}</td><td>${MN[c.month - 1]} ${c.year}</td><td>${fm(c.amount)}</td><td>${esc(c.date || "—")}</td><td class="act">${can("export_share") ? `<button class="btn bg bsm" onclick="exportReceipt('${c.id}')">🧾</button> ` : ""}${can("add_con") ? `<button class="btn bg bsm" onclick="oEC('${c.id}')">تعديل</button> <button class="btn bg bsm" style="color:var(--danger)" onclick="dCo('${c.id}')">حذف</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : '<div class="card empty">لا توجد مساهمات</div>'}`;
 }

@@ -12,7 +12,7 @@ function tEx() { return EX.reduce((s, e) => s + e.amount, 0); }
 function bal() { return tCo() - tEx(); }
 
 /* الأعضاء الفعّالون فقط (استبعاد من عُطّل بدل حذفه) */
-function activeMembers() { return U.filter(u => u.active !== false); }
+function activeMembers() { return U.filter(u => u.active !== false && !isDeleted(u)); }
 
 /* المحذوف يخرج من كل القوائم، ويبقى سجلّه مخفياً حتى يظل اسمه ظاهراً على مساهماته القديمة.
    نعلّمه في حقل الدور لأنه يُحفظ مع بيانات العضو ويتزامن معها. */

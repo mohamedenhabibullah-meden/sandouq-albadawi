@@ -12,7 +12,7 @@ function otherBox(list, editable) {
 function buildReportHTML(title, headers, rows, summary) {
   let h = `<div id="rptCapture" style="background:#fff;padding:24px;font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;width:760px;box-sizing:border-box;letter-spacing:0;color:#111827">
   <div style="text-align:center;margin-bottom:16px;padding-bottom:12px;border-bottom:3px solid #6366f1">
-    <h2 style="color:#6366f1;margin:0 0 4px;font-size:20px">صندوق أسرة البدوي</h2>
+    <h2 style="color:#6366f1;margin:0 0 4px;font-size:20px">صندوق أسرة أهل البدوي</h2>
     <h3 style="color:#374151;margin:0;font-size:16px">${esc(title)}</h3>
     <p style="color:#6b7280;font-size:11px;margin:4px 0 0">${td()}</p>
   </div>`;
@@ -20,7 +20,7 @@ function buildReportHTML(title, headers, rows, summary) {
   h += `<table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:auto;letter-spacing:0">
   <thead><tr>${headers.map(hd => `<th style="background:#6366f1;color:#fff;padding:8px 10px;text-align:right;font-weight:600;letter-spacing:0;text-transform:none;white-space:normal;vertical-align:middle;border:0">${esc(hd)}</th>`).join("")}</tr></thead>
   <tbody>${rows.map((r, i) => `<tr style="background:${i % 2 === 0 ? "#f9fafb" : "#fff"}">${r.map(c => `<td style="padding:7px 10px;border-bottom:1px solid #e5e7eb;letter-spacing:0;white-space:normal;word-break:break-word;vertical-align:middle;color:#111827">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
-  <div style="margin-top:14px;text-align:center;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:8px">تم إنشاء هذا التقرير بواسطة نظام صندوق أسرة البدوي</div></div>`;
+  <div style="margin-top:14px;text-align:center;font-size:10px;color:#9ca3af;border-top:1px solid #e5e7eb;padding-top:8px">تم إنشاء هذا التقرير بواسطة نظام صندوق أسرة أهل البدوي</div></div>`;
   return h;
 }
 
@@ -51,7 +51,7 @@ async function captureAndShare(title) {
 
 function shareWhatsApp(title) {
   if (!can("export_share")) { alert("ليس لديك صلاحية المشاركة"); return; }
-  const msg = encodeURIComponent("📊 " + title + " — صندوق أسرة البدوي\n\nتم تصدير التقرير كصورة. يرجى مراجعته.");
+  const msg = encodeURIComponent("📊 " + title + " — صندوق أسرة أهل البدوي\n\nتم تصدير التقرير كصورة. يرجى مراجعته.");
   window.open("https://api.whatsapp.com/send?text=" + msg, "_blank");
 }
 
@@ -60,6 +60,22 @@ function shareButtons(title) {
   return `<div id="shareActions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
   <button class="btn bp bsm" data-t="${esc(title)}" onclick="captureAndShare(this.dataset.t)">📥 تحميل كصورة</button>
   <button class="btn bs bsm" data-t="${esc(title)}" onclick="shareWhatsApp(this.dataset.t)" style="background:#25d366;color:#fff">📱 مشاركة واتساب</button></div>`;
+}
+
+/* ملخص شهري نصي لمجموعة العائلة: أرقام فقط بلا أسماء. الأرقام بلا فاصل آلاف لأن واتساب يقلبها داخل النص العربي */
+function groupSummary(y, m) {
+  const n = v => String(Math.round(v * 100) / 100);
+  const act = activeMembers().length, pc = paidCount(y, m);
+  const tI = CO.filter(c => c.year === y && c.month === m).reduce((s, c) => s + c.amount, 0);
+  const tO = EX.filter(e => inYM(e.date, y, m)).reduce((s, e) => s + e.amount, 0);
+  const link = typeof location !== "undefined" && /^https?:/.test(location.href) ? `\nللاطلاع على التفاصيل: ${location.origin}${location.pathname}` : "";
+  return `📊 صندوق أسرة أهل البدوي — ملخص ${MN[m - 1]} ${y}\n💰 رصيد الصندوق: ${n(bal())} ${C}\n⬇️ وارد الشهر: ${n(tI)} ${C}\n⬆️ صادر الشهر: ${n(tO)} ${C}\n👥 دفع ${pc} من ${act} عضواً (${act ? Math.round(pc / act * 100) : 0}%)\n⏰ لم يدفع بعد: ${act - pc}${link}`;
+}
+function shareSummary(y, m) {
+  if (!can("export_share")) { alert("ليس لديك صلاحية المشاركة"); return; }
+  const text = groupSummary(y, m);
+  try { navigator.clipboard.writeText(text).then(() => toast("نُسخ الملخص — اختر مجموعة العائلة في واتساب", "ok"), () => {}); } catch {}
+  window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(text), "_blank");
 }
 
 function exportContribs(y, m) {
@@ -141,7 +157,7 @@ function exportReceipt(id) {
   if (!can("export_share")) { alert("ليس لديك صلاحية التصدير"); return; }
   const c = CO.find(x => x.id === id); if (!c) return;
   const u = U.find(x => x.id === c.memberId), by = U.find(x => x.id === c.by);
-  const rows = [[isOther(c) ? "البيان" : "العضو", esc(payer(c))], [isOther(c) ? "شهر" : "عن شهر", MN[c.month - 1] + " " + c.year], ["المبلغ", fm(c.amount) + " " + C], ["تاريخ الدفع", esc(c.date || "—")], ["استلمها", esc(by ? by.name : "—")]];
+  const rows = [[isOther(c) ? "البيان" : "العضو", esc(payer(c))], [isOther(c) ? "شهر" : "عن شهر", MN[c.month - 1] + " " + c.year], ["المبلغ", fm(c.amount) + " " + C], ["تاريخ الدفع", esc(c.date || "—")], ["استلمها", esc(by && !isDeleted(by) ? by.name : "—")]];
   const title = "إيصال مساهمة";
   oM(buildReportHTML(title, ["البيان", "التفاصيل"], rows, summaryBox("المبلغ المدفوع", fm(c.amount) + " " + C, "#ecfdf5")) + shareButtons("إيصال_" + (u ? u.name.replace(/ /g, "_") : "") + "_" + c.year + "-" + c.month));
 }

@@ -19,11 +19,11 @@ function rArr() {
   const rows = activeMembers().map(u => { const a = getArr(u.id).filter(x => x.year === sy); return { u, a, t: due(a) }; }).filter(r => r.a.length > 0).sort((a, b) => b.a.length - a.a.length);
   const gt = rows.reduce((s, r) => s + r.t, 0);
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير المتأخرات — ${sy}</h3>
-  ${can("export_share") ? `<button class="btn bg bsm" onclick="exportArrears(${sy})">📥 تصدير كصورة</button>` : ''}</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">${can("manage_mem") ? '<button class="btn bs bsm" style="background:#25d366" onclick="remindNext()">📱 تذكير التالي</button>' : ""}${can("export_share") ? `<button class="btn bg bsm" onclick="exportArrears(${sy})">📥 تصدير كصورة</button>` : ''}</div></div>
   ${rows.length ? `<div class="alert al-d"><strong>إجمالي:</strong> ${fm(gt)} ${C} — <strong>${rows.length}</strong> عضو</div>
-  <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th>التفاصيل</th><th></th></tr></thead>
+  <div class="tw"><table><thead><tr><th>العضو</th><th>الأشهر</th><th>المبلغ</th><th class="hm">التفاصيل</th><th>التذكير</th></tr></thead>
   <tbody>${rows.map(r => `<tr><td style="font-weight:600">${esc(r.u.name)}</td><td><span class="badge b-d">${r.a.length}</span></td>
-  <td>${fm(r.t)} ${C}</td><td style="font-size:11px">${esc(r.a.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (r.a.length > 6 ? "..." : ""))}</td><td>${r.u.phone ? `<button class="btn bg bsm" onclick="remindWA('${r.u.id}')">📱 تذكير</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+  <td>${fm(r.t)} ${C}</td><td class="hm" style="font-size:11px">${esc(r.a.slice(0, 6).map(a => MN[a.month - 1] + " " + a.year).join("، ") + (r.a.length > 6 ? "..." : ""))}</td><td>${r.u.phone ? `<button class="btn bg bsm" onclick="remindWA('${r.u.id}')">📱 ${remindedThisMonth(r.u.id) ? "إعادة" : "تذكير"}</button>` : '<span style="font-size:11px;color:var(--text-sec)">لا رقم</span>'}${remindedOn(r.u.id) ? ` <span class="badge ${remindedThisMonth(r.u.id) ? "b-s" : "b-w"}">✓ ${esc(remindedOn(r.u.id))}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<div class="empty" style="color:var(--success)">لا توجد متأخرات في ${sy}</div>`}</div>`;
 }
 function rMon() {
@@ -43,7 +43,7 @@ function showMon(y, m) {
   const tI = mc.reduce((s, c) => s + c.amount, 0), tO = me.reduce((s, e) => s + e.amount, 0);
   const unpaid = activeMembers().filter(u => !isPaid(u.id, y, m));
   Q("#rpt").innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h3 style="font-size:15px;font-weight:700">تقرير ${MN[m - 1]} ${y}</h3>
-  ${can("export_share") ? `<button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير كصورة</button>` : ''}</div>
+  ${can("export_share") ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn bs bsm" style="background:#25d366" onclick="shareSummary(${y},${m})">📢 مشاركة الملخص في المجموعة</button><button class="btn bg bsm" onclick="exportMonthly(${y},${m})">📥 تصدير كصورة</button></div>` : ''}</div>
   <div class="sg">
     <div class="sc s"><span class="sl">الوارد</span><span class="sv s">${fm(tI)}</span></div>
     <div class="sc d"><span class="sl">الصادر</span><span class="sv d">${fm(tO)}</span></div>

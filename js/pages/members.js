@@ -60,7 +60,7 @@ async function uM(e, id) {
 }
 
 /* زر الحذف، مع زر تفعيل لمن عُطّل سابقاً */
-/* المسؤول يعدّل الجميع؛ غيره (لجنة التنفيذ) لا يعدّل حسابات المسؤولين ولا يعيّن دور المسؤول */
+/* المسؤول يعدّل الجميع؛ غيره (اللجنة التنفيذية) لا يعدّل حسابات المسؤولين ولا يعيّن دور المسؤول */
 function canEditUser(u) { return !!cu && can("manage_mem") && (cu.role === "admin" || u.role !== "admin"); }
 function allowedRoles() { const r = ["member", "conditions", "execution", "external"]; return cu && cu.role === "admin" ? [...r, "admin"] : r; }
 function roleOptions(sel) { const list = allowedRoles(); if (sel && !list.includes(sel) && RN[sel]) list.push(sel); return list.map(r => `<option value="${r}" ${sel === r ? "selected" : ""}>${RN[r]}</option>`).join(""); }

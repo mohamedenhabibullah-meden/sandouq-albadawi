@@ -8,9 +8,9 @@ function defs() {
   const co = [];
   for (let m = 1; m <= 7; m++) co.push({ id: gid(), memberId: "u1", year: 2026, month: m, amount: A, date: `2026-${String(m).padStart(2, "0")}-01`, by: "system" });
   const cm = [
-    { id: "c1", name: "لجنة معرفة الأحوال", role: "conditions", desc: "متابعة أحوال الأسر ومعرفة الحالات الطارئة وإبلاغ لجنة التنفيذ", members: [] },
-    { id: "c2", name: "لجنة التنفيذ", role: "execution", desc: "إدارة الصرف واتخاذ القرارات المالية وتنفيذ أوامر الصندوق", members: [] },
-    { id: "c3", name: "اللجنة الخارجية", role: "external", desc: "إدارة العلاقات الخارجية مع باقي الأهل والعائلات", members: [] }
+    { id: "c1", name: "لجنة معرفة الأحوال", role: "conditions", desc: "متابعة أحوال الأسر ومعرفة الحالات الطارئة وإبلاغ اللجنة التنفيذية", members: [] },
+    { id: "c2", name: "اللجنة التنفيذية", role: "execution", desc: "إدارة الصرف واتخاذ القرارات المالية وتنفيذ أوامر الصندوق", members: [] },
+    { id: "c3", name: "لجنة الشؤون الخارجية", role: "external", desc: "إدارة العلاقات الخارجية مع باقي الأهل والعائلات", members: [] }
   ];
   return { u, co, cm };
 }
@@ -19,20 +19,26 @@ const KINDS = ["users", "contribs", "committees", "expenses", "emergencies", "me
 function allData() { return { users: U, contribs: CO, committees: CM, expenses: EX, emergencies: EM, meetings: MT }; }
 function setData(d) { U = d.users; CO = d.contribs; CM = d.committees; EX = d.expenses; EM = d.emergencies; MT = d.meetings; if (typeof cu !== "undefined" && cu) cu = U.find(u => u.id === cu.id) || cu; }
 
+/* أسماء قديمة محفوظة في البيانات تُعرض بالأسماء الجديدة */
+function renameOld(s) {
+  if (typeof s !== "string") return s;
+  return s.replace(/(?<!ال)لجنة التنفيذ(?!ية)/g, "اللجنة التنفيذية").replace(/اللجنة الخارجية/g, "لجنة الشؤون الخارجية").replace(/أسرة البدوي/g, "أسرة أهل البدوي");
+}
+
 /* تنظيف البيانات القادمة من الخادم أو من التخزين المحلي بنفس الطريقة */
 function normalize(d) {
   d = d || {};
   const nd = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? new Date(v).toISOString().slice(0, 10) : v;
   const fixRow = o => { if (!o || typeof o !== "object") return o; for (const k of ["date", "joinDate"]) if (k in o) o[k] = nd(o[k]); for (const k of ["password", "username", "phone", "id", "memberId"]) if (k in o && o[k] !== "" && o[k] != null) o[k] = String(o[k]); return o; };
   for (const k of KINDS) safeArr(d[k]).forEach(fixRow);
-  const cm = safeArr(d.committees).filter(c => c && c.id && c.name); cm.forEach(c => { if (!Array.isArray(c.members)) c.members = []; });
+  const cm = safeArr(d.committees).filter(c => c && c.id && c.name); cm.forEach(c => { c.name = renameOld(c.name); c.desc = renameOld(c.desc); if (!Array.isArray(c.members)) c.members = []; });
   const em = safeArr(d.emergencies).filter(e => e && e.id); em.forEach(e => { if (!Array.isArray(e.don)) e.don = []; });
-  const mt = safeArr(d.meetings).filter(m => m && m.id); mt.forEach(m => { if (!Array.isArray(m.mc)) m.mc = []; });
+  const mt = safeArr(d.meetings).filter(m => m && m.id); mt.forEach(m => { m.title = renameOld(m.title); if (!Array.isArray(m.mc)) m.mc = []; });
   return {
     users: safeArr(d.users).map(fixUser).filter(Boolean),
     contribs: safeArr(d.contribs).map(numAmt).filter(c => c && c.id && c.memberId && typeof c.amount === "number"),
     committees: cm,
-    expenses: safeArr(d.expenses).map(numAmt).filter(e => e && e.id && typeof e.amount === "number"),
+    expenses: safeArr(d.expenses).map(numAmt).filter(e => e && e.id && typeof e.amount === "number").map(e => { e.com = renameOld(e.com); return e; }),
     emergencies: em, meetings: mt
   };
 }

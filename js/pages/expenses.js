@@ -12,13 +12,13 @@ function pgE() {
 function oAE(id) {
   if (!can("add_exp")) return;
   const x = id ? EX.find(e => e.id === id) : null; if (id && !x) return;
-  const v = x || { desc: "", ben: "", amount: "", date: td(), com: "لجنة التنفيذ", notes: "" };
+  const v = x || { desc: "", ben: "", amount: "", date: td(), com: "اللجنة التنفيذية", notes: "" };
   oM(`<h2>${x ? "تعديل مصروف" : "تسجيل مصروف"}</h2><form onsubmit="sEx(event,${x ? `'${x.id}'` : "null"})">
   <div class="fg"><label>الوصف *</label><input id="ed" required value="${esc(v.desc)}"></div>
   <div class="fg"><label>المستفيد</label><input id="eb" value="${esc(v.ben || "")}"></div>
   <div class="fg"><label>المبلغ *</label><input id="ea" type="number" required min="1" value="${v.amount}"></div>
   <div class="fg"><label>التاريخ</label><input id="edt" type="date" required value="${esc(v.date || td())}"></div>
-  <div class="fg"><label>اللجنة</label><select id="ec">${["لجنة التنفيذ", "لجنة معرفة الأحوال", "اللجنة الخارجية"].map(c => `<option value="${c}" ${v.com === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+  <div class="fg"><label>اللجنة</label><select id="ec">${["اللجنة التنفيذية", "لجنة معرفة الأحوال", "لجنة الشؤون الخارجية"].map(c => `<option value="${c}" ${v.com === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
   <div class="fg"><label>ملاحظات</label><textarea id="en" rows="2">${esc(v.notes || "")}</textarea></div>
   <div class="fa"><button type="submit" class="btn bp">${x ? "تحديث" : "حفظ"}</button><button type="button" class="btn bg" onclick="cM()">إلغاء</button></div></form>`);
 }
